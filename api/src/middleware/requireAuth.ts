@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
 import { AuthToken } from "../models/AuthToken.js";
 
-export async function requireAuth(request, response, next) {
+export async function requireAuth(
+  request: Request,
+  response: Response,
+  next: NextFunction
+): Promise<void | Response> {
   const authorization = request.get("authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
 

@@ -46,6 +46,14 @@ npm run dev
 The API runs at <http://localhost:4000>. Check it at
 <http://localhost:4000/api/health>.
 
+For a production-style run:
+
+```bash
+cd api
+npm run build
+npm start
+```
+
 ## Start the frontend
 
 In another terminal, from the project root:

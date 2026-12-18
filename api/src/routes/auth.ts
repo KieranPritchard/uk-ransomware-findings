@@ -1,17 +1,21 @@
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { AuthToken } from "../models/AuthToken.js";
-import { User } from "../models/User.js";
+import { User, type IUser } from "../models/User.js";
 
 const router = Router();
 const emailPattern = /^\S+@\S+\.\S+$/;
-const publicUser = (user) => ({ id: user.id, name: user.name, email: user.email });
+const publicUser = (user: { id: string; name: string; email: string }) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+});
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
-async function createToken(user) {
+async function createToken(user: { _id: mongoose.Types.ObjectId }): Promise<string> {
   const token = randomBytes(32).toString("hex");
   await AuthToken.create({
     user: user._id,
@@ -21,9 +25,9 @@ async function createToken(user) {
   return token;
 }
 
-router.post("/register", async (request, response, next) => {
-  const { name, email, password } = request.body ?? {};
-  const errors = {};
+router.post("/register", async (request: Request, response: Response, next: NextFunction) => {
+  const { name, email, password } = (request.body ?? {}) as Partial<Record<keyof IUser, unknown>>;
+  const errors: Record<string, string[]> = {};
 
   if (typeof name !== "string" || !name.trim()) errors.name = ["Name is required"];
   if (typeof email !== "string" || !emailPattern.test(email)) {
@@ -35,6 +39,9 @@ router.post("/register", async (request, response, next) => {
   if (Object.keys(errors).length) return response.status(422).json({ errors });
 
   try {
+    if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
+      throw new Error("Validated registration fields became invalid");
+    }
     const normalizedEmail = email.trim().toLowerCase();
     const existingUser = await User.exists({ email: normalizedEmail });
     if (existingUser) {
@@ -52,7 +59,7 @@ router.post("/register", async (request, response, next) => {
     if (error instanceof mongoose.Error && error.name === "ValidationError") {
       return response.status(422).json({ errors: { form: ["Registration details are invalid"] } });
     }
-    if (error?.code === 11000) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
       return response.status(422).json({ errors: { email: ["That email is already registered"] } });
     }
     return next(error);
