@@ -1,0 +1,14 @@
+services:
+  mongodb:
+    image: mongo:7
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mern_dev
+      MONGO_INITDB_ROOT_PASSWORD: local-dev-password
+      MONGO_INITDB_DATABASE: mern_app
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+
+volumes:
+  mongodb-data:
