@@ -5,7 +5,7 @@ import { FormProvider } from "@/context/FormContext";
 import LoginForm from "@/components/auth/LoginForm";
 import { loginSchema } from "@/schema/login.schema";
 
-export default function Login():React.JSX.Element {
+export default function Page():React.JSX.Element {
     // Stores the user
     const { user, loading } = useAuth();
 
