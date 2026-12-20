@@ -51,6 +51,10 @@ router.get("/groups/:id", async(request: Request, response: Response, next: Next
         // Returns the group
         return response.status(200).json({ group: group});
     } catch (error) {
+        // Handles the error
+        if (error instanceof mongoose.Error) {
+            return response.status(422).json({ errors: error });
+        }
         next(error);
     }
 })
