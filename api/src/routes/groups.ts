@@ -83,13 +83,54 @@ router.post("/groups", async(request: Request, response: Response, next: NextFun
         })
 
         // returns a response
-        return response.status(201).json({ group: newGroup });
+        return response.status(201).json({ newGroup: newGroup });
     } catch (error) {
         // Handles the error
         if (error instanceof mongoose.Error) {
             return response.status(422).json({ errors: error });
         }
 
+        next(error)
+    }
+})
+
+// Handles updating a group
+router.put("/groups/:id", async(request: Request, response: Response, next: NextFunction) => {
+    try {
+        // Stores the id from the request
+        const { id } = request.params;
+        if (!id) {
+            return response.status(400).json({ error: "Group id is required" });
+        }
+
+        // Validates if request data was provided
+        const data = request.body
+        if (!data) {
+            return response.status(422).json({ errors: "Route requires data to be provided"});
+        }
+
+        // Validates the request body
+        const result = groupSchema.safeParse(data)
+        if (!result.success) {
+            return response.status(422).json({ errors: result.error });
+        }
+
+        // Stores the validated and normalised data
+        const {name} = result.data
+
+        const updatedGroup = Group.findByIdAndUpdate(
+            id, 
+            { name: name },
+            { new: true }
+        )
+
+        // returns a response
+        return response.status(201).json({ updatedGroup: updatedGroup });
+    } catch (error) {
+        // Handles the error
+        if (error instanceof mongoose.Error) {
+            return response.status(422).json({ errors: error });
+        }
         next(error)
     }
 })
