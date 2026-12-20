@@ -1,3 +1,5 @@
+"use client";
+
 import ForgotPasswordForm from "@/components/auth/ForgotPasswordForm";
 import { FormProvider } from "@/context/FormContext";
 import { forgotPasswordSchema } from "@/schema/forgotPassword.schema";

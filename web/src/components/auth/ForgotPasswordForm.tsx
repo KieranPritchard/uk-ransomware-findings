@@ -1,3 +1,5 @@
+"use client";
+
 import { useForm } from "../../context/FormContext";
 import FormField from "../forms/FormField";
 import axios from "axios";

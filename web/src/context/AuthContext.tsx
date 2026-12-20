@@ -1,90 +1,102 @@
-"use client";
+'use client';
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api } from "@/lib/api";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type User = { id: string; name: string; email: string };
-type AuthResponse = { user: User; token: string };
-
-type AuthContextValue = {
-  user: User | null;
-  loading: boolean;
-  error: unknown | null;
-  login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
-};
-
-const AuthContext = createContext<AuthContextValue | null>(null);
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider");
-  return context;
+export interface AuthAdapter<TUser> {
+    getCurrentUser: (token: string) => Promise<TUser>;
+    login: (email: string, password: string) => Promise<{ token: string; user: TUser }>;
+    logout: (token: string | null) => Promise<void>;
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown | null>(null);
+export interface AuthContextValue<TUser> {
+    user: TUser | null;
+    loading: boolean;
+    error: unknown | null;
+    login: (email: string, password: string) => Promise<void>;
+    logout: () => Promise<void>;
+}
 
-  useEffect(() => {
-    let active = true;
-    const token = localStorage.getItem("token");
+interface AuthProviderProps<TUser> {
+    children: ReactNode;
+    adapter: AuthAdapter<TUser>;
+    tokenStorageKey?: string;
+}
 
-    if (!token) {
-      queueMicrotask(() => {
-        if (active) setLoading(false);
-      });
-      return () => {
-        active = false;
-      };
-    }
+const AuthContext = createContext<AuthContextValue<unknown> | null>(null);
 
-    api.get<User>("/me")
-      .then(({ data }) => {
-        if (active) setUser(data);
-      })
-      .catch((requestError: unknown) => {
-        localStorage.removeItem("token");
-        if (active) setError(requestError);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+export function AuthProvider<TUser>({
+    children,
+    adapter,
+    tokenStorageKey = 'token',
+}: AuthProviderProps<TUser>): React.JSX.Element {
+    const [user, setUser] = useState<TUser | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<unknown | null>(null);
 
-    return () => {
-      active = false;
-    };
-  }, []);
+    useEffect(() => {
+        let active = true;
 
-  async function login(email: string, password: string) {
-    const { data } = await api.post<AuthResponse>("/login", { email, password });
-    localStorage.setItem("token", data.token);
-    setUser(data.user);
-    setError(null);
-  }
+        const restoreSession = async (): Promise<void> => {
+            try {
+                const token = window.localStorage.getItem(tokenStorageKey);
+                if (token) {
+                    const currentUser = await adapter.getCurrentUser(token);
+                    if (active) setUser(currentUser);
+                }
+            } catch (reason) {
+                if (active) setError(reason);
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
 
-  async function register(name: string, email: string, password: string) {
-    const { data } = await api.post<AuthResponse>("/register", { name, email, password });
-    localStorage.setItem("token", data.token);
-    setUser(data.user);
-    setError(null);
-  }
+        void restoreSession();
+        return () => {
+            active = false;
+        };
+    }, [adapter, tokenStorageKey]);
 
-  async function logout() {
-    try {
-      await api.post("/logout");
-    } finally {
-      localStorage.removeItem("token");
-      setUser(null);
-      setError(null);
-    }
-  }
+    const login = useCallback(async (email: string, password: string): Promise<void> => {
+        setLoading(true);
+        setError(null);
+        try {
+            const session = await adapter.login(email, password);
+            window.localStorage.setItem(tokenStorageKey, session.token);
+            setUser(session.user);
+        } catch (reason) {
+            setError(reason);
+            throw reason;
+        } finally {
+            setLoading(false);
+        }
+    }, [adapter, tokenStorageKey]);
 
-  return (
-    <AuthContext.Provider value={{ user, loading, error, login, register, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+    const logout = useCallback(async (): Promise<void> => {
+        setLoading(true);
+        setError(null);
+        try {
+            const token = window.localStorage.getItem(tokenStorageKey);
+            await adapter.logout(token);
+        } catch (reason) {
+            setError(reason);
+            throw reason;
+        } finally {
+            window.localStorage.removeItem(tokenStorageKey);
+            setUser(null);
+            setLoading(false);
+        }
+    }, [adapter, tokenStorageKey]);
+
+    const value = useMemo(
+        () => ({ user, loading, error, login, logout }),
+        [user, loading, error, login, logout],
+    );
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth<TUser>(): AuthContextValue<TUser> {
+    const context = useContext(AuthContext);
+    if (!context) throw new Error('useAuth must be used within AuthProvider');
+    return context as AuthContextValue<TUser>;
 }

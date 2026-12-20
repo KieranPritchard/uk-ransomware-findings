@@ -1,3 +1,5 @@
+"use client";
+
 import { useForm } from "../../context/FormContext";
 import FormField from "../forms/FormField";
 import axios from "axios"
@@ -70,7 +72,7 @@ export default function LoginForm():React.JSX.Element {
 
             {/* Allows the user to go and create an account */}
             <p className="text-center text-sm text-slate-600 pt-3 border-t border-slate-100">
-                Don't have an account?{" "}
+                Don&apos;t have an account?{" "}
                 <Link 
                     href="/register" 
                     className="font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors"

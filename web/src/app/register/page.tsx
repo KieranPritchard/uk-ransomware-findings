@@ -1,3 +1,5 @@
+"use client";
+
 import RegisterForm from "@/components/auth/RegisterForm";
 import { FormProvider } from "@/context/FormContext";
 import { registerSchema } from "@/schema/register.schema";

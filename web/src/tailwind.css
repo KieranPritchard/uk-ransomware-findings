@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+@source "./components";
+@source "./context";
+@source "./app";
+@source "./schema";
+@source "./types";
