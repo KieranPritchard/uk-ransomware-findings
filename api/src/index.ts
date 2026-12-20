@@ -4,33 +4,47 @@ import express from "express";
 import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
 import authRoutes from "./routes/auth.js";
+import groupRoutes from "./routes/groups.js";
 
+// Creates the express app
 const app = express();
 const port = process.env.PORT ? Number(process.env.PORT) : 4000;
 
+// Checks if there is a mongo db uri
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI must be set in api/.env");
 }
 
+// Sets up cors and json middle ware
 app.use(cors({ origin: process.env.FRONTEND_URL || "http://localhost:3000" }));
 app.use(express.json());
 
+// Sets up the health endpoing
 app.get("/api/health", (_request, response) => {
   response.json({ status: "ok" });
 });
+
+// Sets up the api routes
 app.use("/api", authRoutes);
+app.use("/api", groupRoutes);
+
+// Handles unknown urls
 app.use((_request, response): void => {
   response.status(404).json({ message: "Not found" });
 });
+
+// Error handling function
 const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   console.error(error);
   response.status(500).json({ message: "Server error" });
 };
 app.use(errorHandler);
 
+// Connects to mongo db
 await mongoose.connect(process.env.MONGODB_URI);
 console.log("MongoDB connected");
 
+// Starts the api
 app.listen(port, () => {
   console.log(`API running at http://localhost:${port}`);
 });
