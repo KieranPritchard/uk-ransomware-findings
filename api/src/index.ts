@@ -5,6 +5,8 @@ import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
 import authRoutes from "./routes/auth.js";
 import groupRoutes from "./routes/groups.js";
+import infostealerFamilyRoutes from "./routes/infostealerFamily.js";
+import infostealerSnapshotRoutes from "./routes/infostealerSnapshot.js";
 
 // Creates the express app
 const app = express();
@@ -27,6 +29,8 @@ app.get("/api/health", (_request, response) => {
 // Sets up the api routes
 app.use("/api", authRoutes);
 app.use("/api", groupRoutes);
+app.use("/api", infostealerFamilyRoutes);
+app.use("/api", infostealerSnapshotRoutes);
 
 // Handles unknown urls
 app.use((_request, response): void => {

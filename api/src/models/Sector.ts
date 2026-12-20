@@ -11,4 +11,4 @@ const sectorSchema = new Schema<ISector>(
   { timestamps: false }
 );
 
-export const Sector = mongoose.model<ISector>("Group", sectorSchema);
+export const Sector = mongoose.model<ISector>("Sector", sectorSchema);

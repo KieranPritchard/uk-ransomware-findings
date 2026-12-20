@@ -1,6 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
 import mongoose from "mongoose";
+import { snapshotSchema } from "../schema/snapshot.schema.js";
+import { formatZodErrors } from "../lib/formatZodErrors.js";
 
 // Creates a new router
 const router = Router();
@@ -39,3 +41,90 @@ router.get("/snapshots/:id", async (request: Request, response: Response, next: 
         return next(error);
     }
 });
+
+// Handles adding a group
+router.post("/snapshots", async (request: Request, response: Response, next: NextFunction) => {
+    // Validates the request body
+    const result = snapshotSchema.safeParse(request.body ?? {});
+    if (!result.success) {
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
+    }
+
+    // Stores the validated and normalised data
+    const snapshotData = result.data;
+
+    try {
+        // Creates a new snapshot
+        const newSnapshot = await InfostealerSnapshot.create(snapshotData);
+
+        // Returns a response
+        return response.status(201).json({ snapshot: newSnapshot });
+    } catch (error) {
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Group details are invalid"] } });
+        }
+        return next(error);
+    }
+});
+
+// Handles updating a group
+router.put("/snapshots/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Group id is invalid"] } });
+    }
+
+    // Validates the request body
+    const result = snapshotSchema.safeParse(request.body ?? {});
+    if (!result.success) {
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
+    }
+
+    // Stores the validated and normalised data
+    try {
+        // Updates the snapshot and returns the new version
+        const updatedSnapshot = await InfostealerSnapshot.findByIdAndUpdate(
+            id,
+            result.data,
+            { new: true, runValidators: true }
+        );
+        if (!updatedSnapshot) {
+            return response.status(404).json({ errors: { id: ["Snapshot not found"] } });
+        }
+
+        // Returns a response
+        return response.status(200).json({ snapshot: updatedSnapshot });
+    } catch (error) {
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Group details are invalid"] } });
+        }
+        return next(error);
+    }
+});
+
+// Handles deleting a snapshot
+router.delete("/snapshots/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Snapshot id is invalid"] } });
+    }
+
+    try {
+        // Deletes the snapshot
+        const deletedSnapshot = await InfostealerSnapshot.findByIdAndDelete(id);
+        if (!deletedSnapshot) {
+            return response.status(404).json({ errors: { id: ["Snapshot not found"] } });
+        }
+
+        // Returns a response with no content
+        return response.sendStatus(204);
+    } catch (error) {
+        return next(error);
+    }
+});
+
+export default router;
