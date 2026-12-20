@@ -29,7 +29,7 @@ const victimSchema = new Schema<IVictim>(
         dataSize: { type: Number, required: true, trim: true},
         description: { type: String, required: true, trim: true},
     },
-    {timestamps: true}
+    {timestamps: false}
 )
 
 export const Victim = mongoose.model<IVictim>("Victim", victimSchema);
