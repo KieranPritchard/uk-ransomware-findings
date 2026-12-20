@@ -3,6 +3,7 @@ import { InfostealerFamily } from "../models/InforstealerFamily.js";
 import mongoose from "mongoose";
 import { familySchema } from "../schema/family.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
+import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
 
 // Creates a new router
 const router = Router()
@@ -51,15 +52,21 @@ router.post("/family", async (request: Request, response: Response, next: NextFu
     }
 
     // Stores the validated and normalised data
-    const { victimId, family, count, sourceUpdatedAt } = result.data;
+    const { snapshotId, victimId, family, count } = result.data;
 
     try {
+        const snapshot = await InfostealerSnapshot.findById(snapshotId);
+        if (!snapshot) {
+            return response.status(404).json({ errors: { snapshotId: ["Snapshot not found"] } });
+        }
+
         // Creates a new infostealer family record
         const newFamily = await InfostealerFamily.create({
+            snapshotId,
             victimId,
             family,
             count,
-            sourceUpdatedAt,
+            sourceUpdatedAt: snapshot.sourceUpdatedAt,
         });
 
         // Returns a response
@@ -88,11 +95,20 @@ router.put("/family/:id", async (request: Request, response: Response, next: Nex
     }
 
     // Stores the validated and normalised data
-    const { victimId, family, count, sourceUpdatedAt } = result.data;
+    const { snapshotId, victimId, family, count } = result.data;
 
     try {
+        const snapshot = await InfostealerSnapshot.findById(snapshotId);
+        if (!snapshot) {
+            return response.status(404).json({ errors: { snapshotId: ["Snapshot not found"] } });
+        }
+
         // Updates the group and returns the new version
-        const updatedFamily = await InfostealerFamily.findByIdAndUpdate(id, { victimId, family, count, sourceUpdatedAt }, { new: true, runValidators: true });
+        const updatedFamily = await InfostealerFamily.findByIdAndUpdate(
+            id,
+            { snapshotId, victimId, family, count, sourceUpdatedAt: snapshot.sourceUpdatedAt },
+            { new: true, runValidators: true }
+        );
         if (!updatedFamily) {
             return response.status(404).json({ errors: { id: ["Family not found"] } });
         }

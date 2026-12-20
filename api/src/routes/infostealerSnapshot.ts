@@ -3,6 +3,7 @@ import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
 import mongoose from "mongoose";
 import { snapshotSchema } from "../schema/snapshot.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
+import { InfostealerFamily } from "../models/InforstealerFamily.js";
 
 // Creates a new router
 const router = Router();
@@ -119,6 +120,8 @@ router.delete("/snapshots/:id", async (request: Request, response: Response, nex
         if (!deletedSnapshot) {
             return response.status(404).json({ errors: { id: ["Snapshot not found"] } });
         }
+
+        await InfostealerFamily.deleteMany({ snapshotId: id });
 
         // Returns a response with no content
         return response.sendStatus(204);
