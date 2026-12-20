@@ -1,158 +1,128 @@
-import { Router } from "express";
-import { type NextFunction, type Request, type Response } from "express";
-import { Group } from "../models/Group.js";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
+import { Group } from "../models/Group.js";
 import { groupSchema } from "../schema/group.schema.js";
+import { formatZodErrors } from "../lib/formatZodErrors.js";
 
 // Creates a new router
-const router = Router()
+const router = Router();
 
 // Handles getting all of the groups
-router.get("/groups", async(request: Request, response: Response, next: NextFunction) => {
-    // Validates if request data was provided
-    const data = request.body
-    if (data) {
-        return response.status(422).json({ errors: "Route does not support data in the request body"});
-    }
-
+router.get("/groups", async (request: Request, response: Response, next: NextFunction) => {
     try {
         // Extracts all of the groups from the database
-        const groups = await Group.find({})
-        if (!groups) {
-            return response.status(422).json({ errors: "No groups found"});
-        }
+        const groups = await Group.find({});
 
-        // Sends back the groups
-        return response.status(200).json({ groups: groups});
+        // Sends back the groups (an empty list is a valid result)
+        return response.status(200).json({ groups });
     } catch (error) {
-        // Handles the error
-        if (error instanceof mongoose.Error) {
-            return response.status(422).json({ errors: error });
-        }
-        next(error)
+        return next(error);
     }
-})
+});
 
 // Handles getting one group
-router.get("/groups/:id", async(request: Request, response: Response, next: NextFunction) => {
-    try {
-        // Stores the id from the request
-        const { id } = request.params;
-        if (!id) {
-            return response.status(400).json({ error: "Group id is required" });
-        }
+router.get("/groups/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Group id is invalid"] } });
+    }
 
+    try {
         // Finds the group based on the id
-        const group = await Group.findById(id)
+        const group = await Group.findById(id);
         if (!group) {
-            return response.status(404).json({ error: "Group is not found" });
+            return response.status(404).json({ errors: { id: ["Group not found"] } });
         }
 
         // Returns the group
-        return response.status(200).json({ group: group});
+        return response.status(200).json({ group });
     } catch (error) {
-        // Handles the error
-        if (error instanceof mongoose.Error) {
-            return response.status(422).json({ errors: error });
-        }
-        next(error);
+        return next(error);
     }
-})
+});
 
 // Handles adding a group
-router.post("/groups", async(request: Request, response: Response, next: NextFunction) => {
-    // Validates if request data was provided
-    const data = request.body
-    if (!data) {
-        return response.status(422).json({ errors: "Route requires data to be provided"});
-    }
-
+router.post("/groups", async (request: Request, response: Response, next: NextFunction) => {
     // Validates the request body
-    const result = groupSchema.safeParse(data)
+    const result = groupSchema.safeParse(request.body ?? {});
     if (!result.success) {
-        return response.status(422).json({ errors: result.error });
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
     }
 
     // Stores the validated and normalised data
-    const {name} = result.data
+    const { name } = result.data;
 
     try {
         // Creates a new group
-        const newGroup = Group.create({
-            name: name
-        })
+        const newGroup = await Group.create({ name });
 
-        // returns a response
-        return response.status(201).json({ newGroup: newGroup });
+        // Returns a response
+        return response.status(201).json({ group: newGroup });
     } catch (error) {
-        // Handles the error
-        if (error instanceof mongoose.Error) {
-            return response.status(422).json({ errors: error });
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Group details are invalid"] } });
         }
-
-        next(error)
+        return next(error);
     }
-})
+});
 
 // Handles updating a group
-router.put("/groups/:id", async(request: Request, response: Response, next: NextFunction) => {
-    try {
-        // Stores the id from the request
-        const { id } = request.params;
-        if (!id) {
-            return response.status(400).json({ error: "Group id is required" });
-        }
-
-        // Validates if request data was provided
-        const data = request.body
-        if (!data) {
-            return response.status(422).json({ errors: "Route requires data to be provided"});
-        }
-
-        // Validates the request body
-        const result = groupSchema.safeParse(data)
-        if (!result.success) {
-            return response.status(422).json({ errors: result.error });
-        }
-
-        // Stores the validated and normalised data
-        const {name} = result.data
-
-        const updatedGroup = Group.findByIdAndUpdate(
-            id, 
-            { name: name },
-            { new: true }
-        )
-
-        // returns a response
-        return response.status(201).json({ updatedGroup: updatedGroup });
-    } catch (error) {
-        // Handles the error
-        if (error instanceof mongoose.Error) {
-            return response.status(422).json({ errors: error });
-        }
-        next(error)
+router.put("/groups/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Group id is invalid"] } });
     }
-})
 
-// Handles deleting of group
-router.delete("/groups/:id", async(request: Request, response: Response, next: NextFunction) => {
-    try {
-        // Stores the id from the request
-        const { id } = request.params;
-        if (!id) {
-            return response.status(400).json({ error: "Group id is required" });
-        }
-
-        const deletedGroup = Group.findByIdAndDelete(id)
-
-        // returns a response
-        return response.status(201).json({ deletedGroup: deletedGroup});
-    } catch (error) {
-        // Handles the error
-        if (error instanceof mongoose.Error) {
-            return response.status(422).json({ errors: error });
-        }
-        next(error)
+    // Validates the request body
+    const result = groupSchema.safeParse(request.body ?? {});
+    if (!result.success) {
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
     }
-})
+
+    // Stores the validated and normalised data
+    const { name } = result.data;
+
+    try {
+        // Updates the group and returns the new version
+        const updatedGroup = await Group.findByIdAndUpdate(id, { name }, { new: true, runValidators: true });
+        if (!updatedGroup) {
+            return response.status(404).json({ errors: { id: ["Group not found"] } });
+        }
+
+        // Returns a response
+        return response.status(200).json({ group: updatedGroup });
+    } catch (error) {
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Group details are invalid"] } });
+        }
+        return next(error);
+    }
+});
+
+// Handles deleting a group
+router.delete("/groups/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Group id is invalid"] } });
+    }
+
+    try {
+        // Deletes the group
+        const deletedGroup = await Group.findByIdAndDelete(id);
+        if (!deletedGroup) {
+            return response.status(404).json({ errors: { id: ["Group not found"] } });
+        }
+
+        // Returns a response with no content
+        return response.sendStatus(204);
+    } catch (error) {
+        return next(error);
+    }
+});
+
+export default router;
