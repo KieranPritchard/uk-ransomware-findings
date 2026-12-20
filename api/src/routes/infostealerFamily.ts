@@ -1,6 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { InfostealerFamily } from "../models/InforstealerFamily.js";
 import mongoose from "mongoose";
+import { familySchema } from "../schema/family.schema.js";
+import { formatZodErrors } from "../lib/formatZodErrors.js";
 
 // Creates a new router
 const router = Router()
@@ -36,6 +38,37 @@ router.get("/family/:id", async (request: Request, response: Response, next: Nex
         // Returns the group
         return response.status(200).json({ family });
     } catch (error) {
+        return next(error);
+    }
+});
+
+// Handles adding a family
+router.post("/family", async (request: Request, response: Response, next: NextFunction) => {
+    // Validates the request body
+    const result = familySchema.safeParse(request.body ?? {});
+    if (!result.success) {
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
+    }
+
+    // Stores the validated and normalised data
+    const { victimId, family, count, sourceUpdatedAt } = result.data;
+
+    try {
+        // Creates a new infostealer family record
+        const newFamily = await InfostealerFamily.create({
+            victimId,
+            family,
+            count,
+            sourceUpdatedAt,
+        });
+
+        // Returns a response
+        return response.status(201).json({ family: newFamily });
+    } catch (error) {
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Family details are invalid"] } });
+        }
         return next(error);
     }
 });
