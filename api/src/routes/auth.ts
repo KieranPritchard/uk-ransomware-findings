@@ -2,16 +2,28 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
+import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { AuthToken } from "../models/AuthToken.js";
-import { User, type IUser } from "../models/User.js";
+import { User } from "../models/User.js";
 import { user } from "../types/user.js";
+import { registerSchema } from "../schema/register.schema.js";
+import { loginSchema } from "../schema/login.schema.js";
 
 // Creates a new router
 const router = Router();
 
-// Stores the pattern for the email
-const emailPattern = /^\S+@\S+\.\S+$/;
+// Converts a zod error into the { field: [messages] } shape the frontend expects
+function formatErrors(error: z.ZodError): Record<string, string[]> {
+  const errors: Record<string, string[]> = {};
+
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? "form");
+    (errors[field] ??= []).push(issue.message);
+  }
+
+  return errors;
+}
 
 // Creates the public use object
 const publicUser = (user: user) => ({
@@ -41,46 +53,33 @@ async function createToken(user: { _id: mongoose.Types.ObjectId }): Promise<stri
 
 // Handles the register requests
 router.post("/register", async (request: Request, response: Response, next: NextFunction) => {
-  // Stores the data from the request
-  const { name, email, password } = (request.body ?? {}) as Partial<Record<keyof IUser, unknown>>;
-  
-  // Stores the errors
-  const errors: Record<string, string[]> = {};
-
   // Validates the request data
-  if (typeof name !== "string" || !name.trim()) errors.name = ["Name is required"];
-  if (typeof email !== "string" || !emailPattern.test(email)) {
-    errors.email = ["A valid email is required"];
+  const result = registerSchema.safeParse(request.body ?? {});
+  if (!result.success) {
+    return response.status(422).json({ errors: formatErrors(result.error) });
   }
-  if (typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72) {
-    errors.password = ["Password must be between 8 and 72 bytes"];
-  }
-  if (Object.keys(errors).length) return response.status(422).json({ errors });
+
+  // Stores the validated (and normalised) data
+  const { name, email, password } = result.data;
 
   try {
-    // Checks if the data changed
-    if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
-      throw new Error("Validated registration fields became invalid");
-    }
-
-    // Normalises the email and checks if the user exists
-    const normalizedEmail = email.trim().toLowerCase();
-    const existingUser = await User.exists({ email: normalizedEmail });
+    // Checks if the user exists
+    const existingUser = await User.exists({ email });
     if (existingUser) {
       return response.status(422).json({ errors: { email: ["That email is already registered"] } });
     }
 
     // Creates a new user
     const user = await User.create({
-      name: name.trim(),
-      email: normalizedEmail,
+      name,
+      email,
       password: await bcrypt.hash(password, 12),
     });
 
     // Returns the response
     return response.status(201).json({ user: publicUser(user), token: await createToken(user) });
   } catch (error) {
-    // Handls the error
+    // Handles the error
     if (error instanceof mongoose.Error && error.name === "ValidationError") {
       return response.status(422).json({ errors: { form: ["Registration details are invalid"] } });
     }
@@ -93,21 +92,21 @@ router.post("/register", async (request: Request, response: Response, next: Next
 
 // Handles the login request
 router.post("/login", async (request, response, next) => {
-  // Stores the data from the request
-  const { email, password } = request.body ?? {};
-
   // Validates the data
-  if (typeof email !== "string" || !emailPattern.test(email) || typeof password !== "string") {
+  const result = loginSchema.safeParse(request.body ?? {});
+  if (!result.success) {
     return response.status(422).json({
       errors: { email: ["These credentials do not match our records."] },
     });
   }
 
+  const { email, password } = result.data;
+
   try {
     // Gets the user based on the email
-    const user = await User.findOne({ email: email.trim().toLowerCase() }).select("+password");
-    
-    // Checks if the credentails are correct
+    const user = await User.findOne({ email }).select("+password");
+
+    // Checks if the credentials are correct
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return response.status(422).json({
         errors: { email: ["These credentials do not match our records."] },
