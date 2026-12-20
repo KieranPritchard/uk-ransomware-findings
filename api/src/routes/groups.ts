@@ -134,3 +134,25 @@ router.put("/groups/:id", async(request: Request, response: Response, next: Next
         next(error)
     }
 })
+
+// Handles deleting of group
+router.delete("/groups/:id", async(request: Request, response: Response, next: NextFunction) => {
+    try {
+        // Stores the id from the request
+        const { id } = request.params;
+        if (!id) {
+            return response.status(400).json({ error: "Group id is required" });
+        }
+
+        const deletedGroup = Group.findByIdAndDelete(id)
+
+        // returns a response
+        return response.status(201).json({ deletedGroup: deletedGroup});
+    } catch (error) {
+        // Handles the error
+        if (error instanceof mongoose.Error) {
+            return response.status(422).json({ errors: error });
+        }
+        next(error)
+    }
+})
