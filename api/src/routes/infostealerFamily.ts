@@ -72,3 +72,38 @@ router.post("/family", async (request: Request, response: Response, next: NextFu
         return next(error);
     }
 });
+
+// Handles updating a group
+router.put("/groups/:id", async (request: Request, response: Response, next: NextFunction) => {
+    // Stores the id from the request and checks it is a valid ObjectId
+    const { id } = request.params;
+    if (!mongoose.isValidObjectId(id)) {
+        return response.status(400).json({ errors: { id: ["Group id is invalid"] } });
+    }
+
+    // Validates the request body
+    const result = familySchema.safeParse(request.body ?? {});
+    if (!result.success) {
+        return response.status(422).json({ errors: formatZodErrors(result.error) });
+    }
+
+    // Stores the validated and normalised data
+    const { victimId, family, count, sourceUpdatedAt } = result.data;
+
+    try {
+        // Updates the group and returns the new version
+        const updatedFamily = await InfostealerFamily.findByIdAndUpdate(id, { victimId, family, count, sourceUpdatedAt }, { new: true, runValidators: true });
+        if (!updatedFamily) {
+            return response.status(404).json({ errors: { id: ["Group not found"] } });
+        }
+
+        // Returns a response
+        return response.status(200).json({ family: updatedFamily });
+    } catch (error) {
+        // Handles mongoose validation errors
+        if (error instanceof mongoose.Error.ValidationError) {
+            return response.status(422).json({ errors: { form: ["Group details are invalid"] } });
+        }
+        return next(error);
+    }
+});
