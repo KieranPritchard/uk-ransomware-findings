@@ -5,3 +5,5 @@
 @source "./app";
 @source "./schema";
 @source "./types";
+@source "./theme";
+@source "./internal";

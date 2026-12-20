@@ -1,17 +1,34 @@
 "use client";
 
+import type React from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import type { RegisterData } from "@/types/RegisterData";
 import RegisterForm from "@/components/auth/RegisterForm";
 import { FormProvider } from "@/context/FormContext";
+import AuthPageLayout from "@/layout/AuthPageLayout";
 import { registerSchema } from "@/schema/register.schema";
 
-export default function Register():React.JSX.Element {
+export default function RegisterPage(): React.JSX.Element {
+    const router = useRouter();
+
+    async function onRegister(data: RegisterData): Promise<void> {
+        await api.post("/register", {
+            name: data.name,
+            email: data.email,
+            password: data.password,
+        });
+        router.replace("/login");
+    }
+
     return (
-        <main className="min-h-screen flex flex-col justify-center items-center bg-slate-50 px-4 py-12">
-            <div className="w-full max-w-md bg-white p-8 rounded-xl shadow-sm border border-slate-200/80">
-                <FormProvider schema={registerSchema} initialValues={{email: "", displayName: "", password: "", confirmPassword: ""}}>
-                    <RegisterForm />
-                </FormProvider>
-            </div>
-        </main>
-    )
+        <AuthPageLayout>
+            <FormProvider
+                schema={registerSchema}
+                initialValues={{ name: '', email: '', password: '', confirmPassword: '' }}
+            >
+                <RegisterForm onRegister={onRegister} loginHref="/login" />
+            </FormProvider>
+        </AuthPageLayout>
+    );
 }

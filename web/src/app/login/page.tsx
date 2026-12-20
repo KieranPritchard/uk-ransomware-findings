@@ -1,27 +1,51 @@
-"use client";
+'use client';
 
-import React from "react";
-import { redirect } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
-import { FormProvider } from "@/context/FormContext";
-import LoginForm from "@/components/auth/LoginForm";
-import { loginSchema } from "@/schema/login.schema";
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { FormProvider } from '@/context/FormContext';
+import Spinner from '@/components/ui/Spinner';
+import LoginForm from '@/components/auth/LoginForm';
+import AuthPageLayout from '@/layout/AuthPageLayout';
+import { loginSchema } from '@/schema/login.schema';
 
-export default function Page():React.JSX.Element {
-    // Stores the user
-    const { user, loading } = useAuth();
+export interface LoginPageProps {
+    redirectTo?: string;
+    forgotPasswordHref?: string;
+    registerHref?: string;
+}
 
-    // Once user state is set (after login), redirect reactively.
-    // This avoids the race where navigate() fires before setUser() commits.
-    if (!loading && user) return redirect("/home");
+export default function LoginPage({
+    redirectTo = '/dashboard',
+    forgotPasswordHref,
+    registerHref,
+}: LoginPageProps): React.JSX.Element {
+    const router = useRouter();
+    const { user, loading } = useAuth<unknown>();
+
+    useEffect(() => {
+        if (!loading && user) router.replace(redirectTo);
+    }, [loading, redirectTo, router, user]);
+
+    if (user) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+                <div role="status" className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+                    <Spinner />
+                    <span>Redirecting…</span>
+                </div>
+            </main>
+        );
+    }
 
     return (
-        <main className="min-h-screen flex flex-col justify-center items-center bg-slate-50 px-4 py-12">
-            <div className="w-full max-w-md bg-white p-8 rounded-xl shadow-sm border border-slate-200/80">
-                <FormProvider schema={loginSchema} initialValues={{email: "", password: ""}}>
-                    <LoginForm />
-                </FormProvider>
-            </div>
-        </main>
-    )
+        <AuthPageLayout>
+            <FormProvider schema={loginSchema} initialValues={{ email: '', password: '' }}>
+                <LoginForm
+                    forgotPasswordHref={forgotPasswordHref}
+                    registerHref={registerHref}
+                />
+            </FormProvider>
+        </AuthPageLayout>
+    );
 }

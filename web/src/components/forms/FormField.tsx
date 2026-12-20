@@ -1,64 +1,81 @@
-"use client";
+'use client';
 
-import type { InputHTMLAttributes } from "react";
-import { useForm } from "@/context/FormContext";
+import React, { forwardRef, useId } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useTheme } from '../../theme/ThemeProvider';
+import { errorClass, fieldClass, labelClass } from '../../internal/field';
+import { useForm } from '../../context/FormContext';
 
-type FormFieldProps = {
-  name: string;
-  label: string;
-  type?: InputHTMLAttributes<HTMLInputElement>["type"];
-  autoComplete?: string;
-  required?: boolean;
-  minLength?: number;
-};
-
-export default function FormField({
-  name,
-  label,
-  type = "text",
-  autoComplete,
-  required = false,
-  minLength,
-}: FormFieldProps) {
-  const { values, errors, handleChange, handleBlur } = useForm();
-  const value = values[name];
-  const fieldValue = typeof value === "string" || typeof value === "number" ? value : "";
-  const error = errors[name];
-
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={name} className="mb-1 block text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={name}
-        name={name}
-        type={type}
-        value={fieldValue}
-        autoComplete={autoComplete}
-        required={required}
-        minLength={minLength}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${name}-error` : undefined}
-        onChange={(event) => {
-          const nextValue =
-            type === "number"
-              ? event.target.value === ""
-                ? ""
-                : Number(event.target.value)
-              : event.target.value;
-          handleChange(name, nextValue);
-        }}
-        onBlur={() => handleBlur(name)}
-        className={`w-full rounded-md border px-3 py-2 ${
-          error ? "border-red-500" : "border-gray-300"
-        }`}
-      />
-      {error && (
-        <p id={`${name}-error`} className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
-    </div>
-  );
+export interface FormFieldProps extends Omit<
+    React.InputHTMLAttributes<HTMLInputElement>,
+    'name' | 'type' | 'value' | 'defaultValue' | 'onChange' | 'onBlur'
+> {
+    name: string;
+    label: string;
+    type?: React.HTMLInputTypeAttribute;
 }
+
+const FormField = forwardRef<HTMLInputElement, FormFieldProps>(function FormField(
+    {
+        name,
+        label,
+        type = 'text',
+        id,
+        className = '',
+        ...props
+    },
+    ref,
+) {
+    const { a } = useTheme();
+    const { values, errors, handleChange, handleBlur } = useForm<Record<string, unknown>>();
+    const autoId = useId();
+    const inputId = id ?? autoId;
+    const errorId = `${inputId}-error`;
+    const error = errors[name];
+    const fieldValue = typeof values[name] === 'string' || typeof values[name] === 'number'
+        ? values[name]
+        : '';
+
+    return (
+        <div className="mb-4 flex flex-col space-y-1.5">
+            <label htmlFor={inputId} className={labelClass}>{label}</label>
+            <input
+                {...props}
+                ref={ref}
+                id={inputId}
+                name={name}
+                type={type}
+                value={fieldValue}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                onChange={(event) => {
+                    const inputValue = event.currentTarget.value;
+                    const nextValue = type === 'number'
+                        ? (inputValue === '' ? undefined : Number(inputValue))
+                        : inputValue;
+                    handleChange(name, nextValue);
+                }}
+                onBlur={() => handleBlur(name)}
+                className={`${fieldClass(error, a)} ${className}`}
+            />
+            <AnimatePresence initial={false}>
+                {error && (
+                    <motion.span
+                        key={errorId}
+                        id={errorId}
+                        role="alert"
+                        initial={{ opacity: 0, height: 0, y: -4 }}
+                        animate={{ opacity: 1, height: 'auto', y: 0 }}
+                        exit={{ opacity: 0, height: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className={`${errorClass} overflow-hidden`}
+                    >
+                        {error}
+                    </motion.span>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+});
+
+export default FormField;

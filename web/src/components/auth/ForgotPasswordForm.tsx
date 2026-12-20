@@ -2,106 +2,90 @@
 
 import { useForm } from "../../context/FormContext";
 import FormField from "../forms/FormField";
-import axios from "axios";
 import React, { useState } from "react";
-import { api } from "../../lib/api";
-import { CheckCircle, CircleX, Link } from "lucide-react";
-import { ForgotPasswordData } from "@/types/ForgotPasswordData";
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { CheckCircle, CircleX } from "lucide-react";
+import { useTheme } from "../../theme/ThemeProvider";
 
-export default function ForgotPasswordForm() {
-    // Brings in the validation function from the context
-    const { validateAll } = useForm<ForgotPasswordData>();
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
+export interface ResetPasswordFormValues extends Record<string, unknown> {
+    email: string;
+    password: string;
+    confirmPassword: string;
+}
 
-    // Handler function for submitting the form
-    const onSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setSuccessMessage(null);
-        setErrorMessage(null);
+export interface ResetPasswordPageProps {
+    onSubmit: (values: ResetPasswordFormValues) => Promise<void>;
+    loginHref: string;
+}
 
-        // Checks if the data is valid
-        const { valid, data } = validateAll();
+export default function ResetPasswordForm({ onSubmit, loginHref }: ResetPasswordPageProps): React.JSX.Element {
+    const { validateAll } = useForm<ResetPasswordFormValues>();
+    const { a } = useTheme();
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [resetComplete, setResetComplete] = useState(false);
 
-        // Checks if the data is valid
-        if (valid) {
-            setIsLoading(true);
-            try {
-                // Sends the reset request to the server
-                const response = await api.post('/reset-password', data, {
-                    withCredentials: true
-                });
+    const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+        event.preventDefault();
+        setError(null);
 
-                console.log('Password reset successful:', response.data);
-                setSuccessMessage(response.data.message);
+        const result = validateAll();
+        if (!result.valid) return;
 
-                // Navigate to login after a short delay so the user can read the message
-                setTimeout(() => redirect("/login"), 2500);
-            } catch (error) {
-                if (axios.isAxiosError(error)) {
-                    setErrorMessage(error.response?.data?.message ?? "Something went wrong. Please try again.");
-                    console.error('Password reset failed:', error.response?.data?.message ?? error.message);
-                } else {
-                    setErrorMessage("An unexpected error occurred.");
-                    console.error('Unexpected error:', error);
-                }
-            } finally {
-                setIsLoading(false);
-            }
+        const { email, password, confirmPassword } = result.data;
+        if (password !== confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            await onSubmit({ email, password, confirmPassword });
+            setResetComplete(true);
+        } catch (reason) {
+            setError(reason instanceof Error ? reason.message : "Unable to reset password.");
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <form onSubmit={onSubmit} className="space-y-4">
-            {/* Header showing what the page is about */}
-            <div className="mb-6">
-                <h3 className="font-bold text-2xl text-slate-900 tracking-tight">Reset Password</h3>
-                <p className="text-sm text-slate-500 mt-1">
+        <form onSubmit={submit} className="space-y-4">
+            <header className="mb-6">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Reset your password</h1>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Enter your email and choose a new password.
                 </p>
-            </div>
+            </header>
 
-            {/* Success banner */}
-            {successMessage && (
-                <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3">
-                    <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"/>
-                    <p className="text-sm font-medium text-emerald-700">{successMessage}</p>
+            {error && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+                    <CircleX aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>{error}</p>
+                </div>
+            )}
+            {resetComplete && (
+                <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                    <p>Your password has been reset. You can now sign in.</p>
                 </div>
             )}
 
-            {/* Error banner */}
-            {errorMessage && (
-                <div className="flex items-start gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3">
-                    <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
-                    <p className="text-sm font-medium text-red-600">{errorMessage}</p>
-                </div>
-            )}
+            <FormField name="email" label="Email address" type="email" autoComplete="email" required />
+            <FormField name="password" label="New password" type="password" autoComplete="new-password" required />
+            <FormField name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" required />
 
-            {/* Form fields */}
-            <div className="space-y-3">
-                <FormField name="email" label="Email Address" type="email" />
-                <FormField name="password" label="New Password" type="password" />
-                <FormField name="confirmPassword" label="Confirm New Password" type="password" />
-            </div>
-
-            {/* Submit button */}
             <button
                 type="submit"
-                disabled={isLoading}
-                className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 cursor-pointer"
+                disabled={submitting || resetComplete}
+                className={`w-full rounded-lg px-4 py-2.5 font-medium shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${a.fill} ${a.fillHover} ${a.outline}`}
             >
-                {isLoading ? "Resetting…" : "Reset Password"}
+                {submitting ? "Resetting…" : "Reset password"}
             </button>
 
-            {/* Back to login */}
-            <p className="text-center text-sm text-slate-600 pt-3 border-t border-slate-100">
+            <p className="text-center text-sm text-slate-600 dark:text-slate-400">
                 Remembered your password?{" "}
-                <Link
-                    href="/login"
-                    className="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition-colors"
-                >
+                <Link href={loginHref} className={`font-semibold hover:underline ${a.text}`}>
                     Sign in
                 </Link>
             </p>

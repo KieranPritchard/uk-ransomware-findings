@@ -1,6 +1,6 @@
 export type RegisterData = {
     email: string;
-    displayName: string;
+    name: string;
     password: string;
     confirmPassword: string;
 };
