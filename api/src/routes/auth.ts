@@ -2,28 +2,16 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
-import { z } from "zod";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { AuthToken } from "../models/AuthToken.js";
 import { User } from "../models/User.js";
 import { user } from "../types/user.js";
 import { registerSchema } from "../schema/register.schema.js";
 import { loginSchema } from "../schema/login.schema.js";
+import { formatZodErrors } from "../lib/formatZodErrors.js";
 
 // Creates a new router
 const router = Router();
-
-// Converts a zod error into the { field: [messages] } shape the frontend expects
-function formatErrors(error: z.ZodError): Record<string, string[]> {
-  const errors: Record<string, string[]> = {};
-
-  for (const issue of error.issues) {
-    const field = String(issue.path[0] ?? "form");
-    (errors[field] ??= []).push(issue.message);
-  }
-
-  return errors;
-}
 
 // Creates the public use object
 const publicUser = (user: user) => ({
@@ -56,7 +44,7 @@ router.post("/register", async (request: Request, response: Response, next: Next
   // Validates the request data
   const result = registerSchema.safeParse(request.body ?? {});
   if (!result.success) {
-    return response.status(422).json({ errors: formatErrors(result.error) });
+    return response.status(422).json({ errors: formatZodErrors(result.error) });
   }
 
   // Stores the validated (and normalised) data
