@@ -8,13 +8,13 @@ import {
     Bell,
     BarChart3,
     FolderKanban,
-    LayoutDashboard,
     LayoutGrid,
     LogOut,
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
     type LucideIcon,
+    Home,
 } from 'lucide-react';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -26,11 +26,8 @@ export interface NavItem {
 
 // Default navigation items. Edit these, or pass your own through the `items` prop
 const defaultNavItems: NavItem[] = [
-    { path: '/', label: 'Overview', icon: LayoutDashboard },
-    { path: '/projects', label: 'Projects', icon: FolderKanban },
-    { path: '/reports', label: 'Reports', icon: BarChart3 },
-    { path: '/notifications', label: 'Notifications', icon: Bell },
-    { path: '/settings', label: 'Settings', icon: Settings },
+    { path: '/home', label: 'Home', icon: Home },
+    
 ];
 
 interface NavigationBarProps {

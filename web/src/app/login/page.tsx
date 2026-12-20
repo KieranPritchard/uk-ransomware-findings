@@ -18,7 +18,7 @@ export interface LoginPageProps {
 }
 
 export default function LoginPage({
-    redirectTo = '/dashboard',
+    redirectTo = '/home',
     forgotPasswordHref,
     registerHref,
 }: LoginPageProps): React.JSX.Element {
