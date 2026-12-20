@@ -2,6 +2,7 @@ import { Router } from "express";
 import { type NextFunction, type Request, type Response } from "express";
 import { Group } from "../models/Group.js";
 import mongoose from "mongoose";
+import { groupSchema } from "../schema/group.schema.js";
 
 // Creates a new router
 const router = Router()
@@ -55,5 +56,40 @@ router.get("/groups/:id", async(request: Request, response: Response, next: Next
             return response.status(422).json({ errors: error });
         }
         next(error);
+    }
+})
+
+// Handles adding a group
+router.post("/groups", async(request: Request, response: Response, next: NextFunction) => {
+    // Validates if request data was provided
+    const data = request.body
+    if (!data) {
+        return response.status(422).json({ errors: "Route requires data to be provided"});
+    }
+
+    // Validates the request body
+    const result = groupSchema.safeParse(data)
+    if (!result.success) {
+        return response.status(422).json({ errors: result.error });
+    }
+
+    // Stores the validated and normalised data
+    const {name} = result.data
+
+    try {
+        // Creates a new group
+        const newGroup = Group.create({
+            name: name
+        })
+
+        // returns a response
+        return response.status(201).json({ group: newGroup });
+    } catch (error) {
+        // Handles the error
+        if (error instanceof mongoose.Error) {
+            return response.status(422).json({ errors: error });
+        }
+
+        next(error)
     }
 })
