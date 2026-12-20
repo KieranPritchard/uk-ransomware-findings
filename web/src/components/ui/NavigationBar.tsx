@@ -1,0 +1,198 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
+import {
+    Bell,
+    BarChart3,
+    FolderKanban,
+    LayoutDashboard,
+    LayoutGrid,
+    LogOut,
+    PanelLeftClose,
+    PanelLeftOpen,
+    Settings,
+    type LucideIcon,
+} from 'lucide-react';
+import { useTheme } from '@/theme/ThemeProvider';
+
+export interface NavItem {
+    path: string;
+    label: string;
+    icon: LucideIcon;
+}
+
+// Default navigation items. Edit these, or pass your own through the `items` prop
+const defaultNavItems: NavItem[] = [
+    { path: '/', label: 'Overview', icon: LayoutDashboard },
+    { path: '/projects', label: 'Projects', icon: FolderKanban },
+    { path: '/reports', label: 'Reports', icon: BarChart3 },
+    { path: '/notifications', label: 'Notifications', icon: Bell },
+    { path: '/settings', label: 'Settings', icon: Settings },
+];
+
+interface NavigationBarProps {
+    items?: NavItem[];
+    appName?: string;
+    logo?: React.ReactNode;
+    defaultCollapsed?: boolean;
+    /** Called when "Log out" is clicked. The button is hidden if this isn't passed */
+    onLogout?: () => void | Promise<void>;
+}
+
+const spring = { type: 'spring', stiffness: 320, damping: 32 } as const;
+
+function FadeLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
+    return (
+        <motion.span
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.15 }}
+            className="relative truncate"
+        >
+            {children}
+        </motion.span>
+    );
+}
+
+export default function NavigationBar({
+    items = defaultNavItems,
+    appName = 'App',
+    logo,
+    defaultCollapsed = false,
+    onLogout,
+}: NavigationBarProps): React.JSX.Element {
+    const pathname = usePathname();
+    const { a } = useTheme();
+    const [isCollapsed, setIsCollapsed] = useState<boolean>(defaultCollapsed);
+    const toggleSidebar = (): void => setIsCollapsed((prev: boolean): boolean => !prev);
+
+    const logoIcon = logo ?? <LayoutGrid size={20} strokeWidth={2.4} />;
+    const tileClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${a.fill}`;
+
+    return (
+        <MotionConfig reducedMotion="user">
+            <motion.aside
+                initial={false}
+                animate={{ width: isCollapsed ? 72 : 256 }}
+                transition={spring}
+                className="relative flex h-screen shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-3 text-slate-500 dark:border-white/5 dark:bg-slate-950 dark:text-slate-400"
+            >
+                <div>
+                    {/* Brand + toggle. When collapsed, the logo itself is the expand button */}
+                    <div
+                        className={`mb-6 flex items-center px-1 pt-1 ${
+                            isCollapsed ? 'justify-center' : 'justify-between'
+                        }`}
+                    >
+                        {isCollapsed ? (
+                            <motion.button
+                                type="button"
+                                onClick={toggleSidebar}
+                                whileTap={{ scale: 0.92 }}
+                                aria-label="Expand sidebar"
+                                title="Expand sidebar"
+                                className={`group relative focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${tileClass} ${a.outline}`}
+                            >
+                                <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                                    {logoIcon}
+                                </span>
+                                <PanelLeftOpen
+                                    size={20}
+                                    strokeWidth={2.4}
+                                    className="absolute opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                                />
+                            </motion.button>
+                        ) : (
+                            <>
+                                <div className="flex items-center gap-3 overflow-hidden">
+                                    <div className={tileClass}>{logoIcon}</div>
+                                    <motion.span
+                                        initial={{ opacity: 0, x: -8 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ duration: 0.15 }}
+                                        className="truncate text-base font-semibold tracking-tight text-slate-900 dark:text-white"
+                                    >
+                                        {appName}
+                                    </motion.span>
+                                </div>
+                                <motion.button
+                                    type="button"
+                                    onClick={toggleSidebar}
+                                    whileTap={{ scale: 0.9 }}
+                                    aria-label="Collapse sidebar"
+                                    className={`rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 focus-visible:outline-2 dark:text-slate-500 dark:hover:bg-white/5 dark:hover:text-slate-200 ${a.outline}`}
+                                >
+                                    <PanelLeftClose size={18} />
+                                </motion.button>
+                            </>
+                        )}
+                    </div>
+
+                    <nav className="space-y-1" aria-label="Main">
+                        {items.map((item: NavItem) => {
+                            const Icon = item.icon;
+                            const isActive =
+                                item.path === '/'
+                                    ? pathname === '/'
+                                    : pathname === item.path || pathname.startsWith(`${item.path}/`);
+
+                            return (
+                                <Link
+                                    key={item.path}
+                                    href={item.path}
+                                    aria-current={isActive ? 'page' : undefined}
+                                    title={isCollapsed ? item.label : undefined}
+                                    className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 ${a.outline} ${
+                                        isActive
+                                            ? a.softText
+                                            : 'text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
+                                    }`}
+                                >
+                                    {isActive && (
+                                        <>
+                                            <motion.span
+                                                layoutId="nav-active-pill"
+                                                transition={spring}
+                                                className={`absolute inset-0 rounded-lg ${a.soft}`}
+                                            />
+                                            <motion.span
+                                                layoutId="nav-active-bar"
+                                                transition={spring}
+                                                className={`absolute -left-3 bottom-2 top-2 w-1 rounded-r-full ${a.bar}`}
+                                            />
+                                        </>
+                                    )}
+                                    <Icon size={20} className="relative shrink-0" />
+                                    <AnimatePresence initial={false}>
+                                        {!isCollapsed && <FadeLabel key="label">{item.label}</FadeLabel>}
+                                    </AnimatePresence>
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                </div>
+
+                {onLogout && (
+                    <div className="border-t border-slate-200 pt-3 dark:border-white/5">
+                        <motion.button
+                            type="button"
+                            onClick={onLogout}
+                            whileTap={{ scale: 0.97 }}
+                            title={isCollapsed ? 'Log out' : undefined}
+                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-red-500/10 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-red-500 dark:text-slate-400 dark:hover:text-red-400"
+                        >
+                            <LogOut size={20} className="shrink-0" />
+                            <AnimatePresence initial={false}>
+                                {!isCollapsed && <FadeLabel key="label">Log out</FadeLabel>}
+                            </AnimatePresence>
+                        </motion.button>
+                    </div>
+                )}
+            </motion.aside>
+        </MotionConfig>
+    );
+}
