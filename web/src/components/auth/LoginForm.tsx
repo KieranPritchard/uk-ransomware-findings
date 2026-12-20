@@ -2,37 +2,47 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../context/FormContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import FormField from '../forms/FormField';
 import type { LoginData } from '../../types/LoginData';
 
+// Defines the types for the login form props
 export interface LoginFormProps {
+    onLogin: (data: LoginData) => Promise<void>;
     forgotPasswordHref?: string;
     registerHref?: string;
 }
 
 export default function LoginForm({
+    onLogin,
     forgotPasswordHref = '/forgot-password',
     registerHref = '/register',
 }: LoginFormProps): React.JSX.Element {
+    // Brings in all of the functions and data handling needed
     const { validateAll } = useForm<LoginData>();
-    const { login, loading } = useAuth<unknown>();
     const { a } = useTheme();
+    const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
+    // Handles form submission events
     const onSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+        // Sets defaults
         event.preventDefault();
         setSubmitError(null);
 
+        // Gets and validates the data
         const result = validateAll();
         if (!result.valid) return;
 
+        // Handles the submission
+        setSubmitting(true);
         try {
-            await login(result.data.email, result.data.password);
+            await onLogin(result.data);
         } catch (reason) {
             setSubmitError(reason instanceof Error ? reason.message : 'Unable to sign in. Please try again.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -68,10 +78,10 @@ export default function LoginForm({
 
             <button
                 type="submit"
-                disabled={loading}
+                disabled={submitting}
                 className={`mt-2 w-full rounded-lg px-4 py-2.5 font-medium shadow-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${a.fill} ${a.fillHover} ${a.outline}`}
             >
-                {loading ? 'Signing in…' : 'Sign in'}
+                {submitting ? 'Signing in…' : 'Sign in'}
             </button>
 
             <p className="border-t border-slate-100 pt-3 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">

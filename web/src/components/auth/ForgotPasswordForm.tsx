@@ -7,40 +7,51 @@ import Link from "next/link";
 import { CheckCircle, CircleX } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
 
+// Defines the types for the form values of the reset passwod form
 export interface ResetPasswordFormValues extends Record<string, unknown> {
     email: string;
     password: string;
     confirmPassword: string;
 }
 
-export interface ResetPasswordPageProps {
-    onSubmit: (values: ResetPasswordFormValues) => Promise<void>;
-    loginHref: string;
+// Defines the types for the reset password page props
+export interface ResetPasswordFormProps {
+    onResetPassword: (values: ResetPasswordFormValues) => Promise<void>;
+    loginHref?: string;
 }
 
-export default function ResetPasswordForm({ onSubmit, loginHref }: ResetPasswordPageProps): React.JSX.Element {
+export default function ResetPasswordForm({
+    onResetPassword,
+    loginHref = "/login",
+}: ResetPasswordFormProps): React.JSX.Element {
+    // Brings in the needed functions and componenets ot make the form work
     const { validateAll } = useForm<ResetPasswordFormValues>();
     const { a } = useTheme();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [resetComplete, setResetComplete] = useState(false);
 
+    // Creates a submit event
     const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+        // Stops it defaulting and sets the errors to none =
         event.preventDefault();
         setError(null);
 
+        // Stores and checks the result
         const result = validateAll();
         if (!result.valid) return;
 
+        // Extracts the data from the result of the validation
         const { email, password, confirmPassword } = result.data;
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
             return;
         }
 
+        // Sets submitting to true and handles reseting the password
         setSubmitting(true);
         try {
-            await onSubmit({ email, password, confirmPassword });
+            await onResetPassword({ email, password, confirmPassword });
             setResetComplete(true);
         } catch (reason) {
             setError(reason instanceof Error ? reason.message : "Unable to reset password.");
@@ -51,6 +62,7 @@ export default function ResetPasswordForm({ onSubmit, loginHref }: ResetPassword
 
     return (
         <form onSubmit={submit} className="space-y-4">
+            {/* Form header */}
             <header className="mb-6">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Reset your password</h1>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -58,6 +70,7 @@ export default function ResetPasswordForm({ onSubmit, loginHref }: ResetPassword
                 </p>
             </header>
 
+            {/* Displays errors and form completes */}
             {error && (
                 <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
                     <CircleX aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -71,6 +84,7 @@ export default function ResetPasswordForm({ onSubmit, loginHref }: ResetPassword
                 </div>
             )}
 
+            {/* Form fields */}
             <FormField name="email" label="Email address" type="email" autoComplete="email" required />
             <FormField name="password" label="New password" type="password" autoComplete="new-password" required />
             <FormField name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" required />

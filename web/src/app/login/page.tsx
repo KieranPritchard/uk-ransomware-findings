@@ -8,7 +8,9 @@ import Spinner from '@/components/ui/Spinner';
 import LoginForm from '@/components/auth/LoginForm';
 import AuthPageLayout from '@/layout/AuthPageLayout';
 import { loginSchema } from '@/schema/login.schema';
+import type { LoginData } from '@/types/LoginData';
 
+// Defines the props for the page
 export interface LoginPageProps {
     redirectTo?: string;
     forgotPasswordHref?: string;
@@ -20,13 +22,21 @@ export default function LoginPage({
     forgotPasswordHref,
     registerHref,
 }: LoginPageProps): React.JSX.Element {
+    // Brings in the routing and auth
     const router = useRouter();
-    const { user, loading } = useAuth<unknown>();
+    const { user, loading, login } = useAuth<unknown>();
 
+    // Handles logins
+    async function onLogin(data: LoginData): Promise<void> {
+        await login(data.email, data.password);
+    }
+
+    // Loads a user
     useEffect(() => {
         if (!loading && user) router.replace(redirectTo);
     }, [loading, redirectTo, router, user]);
 
+    // Displays a loading screen
     if (user) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
@@ -42,6 +52,7 @@ export default function LoginPage({
         <AuthPageLayout>
             <FormProvider schema={loginSchema} initialValues={{ email: '', password: '' }}>
                 <LoginForm
+                    onLogin={onLogin}
                     forgotPasswordHref={forgotPasswordHref}
                     registerHref={registerHref}
                 />

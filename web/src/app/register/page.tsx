@@ -10,8 +10,10 @@ import AuthPageLayout from "@/layout/AuthPageLayout";
 import { registerSchema } from "@/schema/register.schema";
 
 export default function RegisterPage(): React.JSX.Element {
+    // Sets up routing
     const router = useRouter();
 
+    // Handles registering
     async function onRegister(data: RegisterData): Promise<void> {
         await api.post("/register", {
             name: data.name,

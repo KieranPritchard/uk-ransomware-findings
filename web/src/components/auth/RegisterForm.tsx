@@ -8,24 +8,31 @@ import type { RegisterData } from "@/types/RegisterData";
 import Link from "next/link";
 import { useState } from "react";
 
+// Defines the types for the components
 export interface RegisterFormProps {
     onRegister: (data: RegisterData) => Promise<void>;
     loginHref: string;
 }
 
 export default function RegisterForm({ onRegister, loginHref }: RegisterFormProps): React.JSX.Element {
+    // Brings in the functions and data handling needed
     const { validateAll } = useForm<RegisterData>();
     const { a } = useTheme();
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
 
+    // Hanlde the submissions
     const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+        // Sets defaults up
         event.preventDefault();
         setError(null);
+
+        // Validates the error
         const result = validateAll();
         if (!result.valid) return;
 
+        // Handles submissions
         setSubmitting(true);
         try {
             await onRegister(result.data);
