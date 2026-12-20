@@ -7,6 +7,8 @@ import authRoutes from "./routes/auth.js";
 import groupRoutes from "./routes/groups.js";
 import infostealerFamilyRoutes from "./routes/infostealerFamily.js";
 import infostealerSnapshotRoutes from "./routes/infostealerSnapshot.js";
+import victimRoutes from "./routes/victims.js";
+import sectorRoutes from "./routes/sectors.js";
 
 // Creates the express app
 const app = express();
@@ -31,6 +33,8 @@ app.use("/api", authRoutes);
 app.use("/api", groupRoutes);
 app.use("/api", infostealerFamilyRoutes);
 app.use("/api", infostealerSnapshotRoutes);
+app.use("/api", victimRoutes);
+app.use("/api", sectorRoutes);
 
 // Handles unknown urls
 app.use((_request, response): void => {
