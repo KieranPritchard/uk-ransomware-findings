@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { type NextFunction, type Request, type Response } from "express";
-import { requireAuth } from "../middleware/requireAuth.js";
 import { Group } from "../models/Group.js";
 import mongoose from "mongoose";
 
