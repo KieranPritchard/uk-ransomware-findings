@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import SnapshotActivityChart from "@/components/features/SnapshotActivityChart";
 import TopFamiliesChart from "@/components/features/TopFamiliesChart";
+import Button from "@/components/ui/Button";
 
 // Per-tab request state so one failing endpoint does not block the rest
 interface SectionState<T> {
@@ -390,14 +391,13 @@ export default function HomePage(): React.JSX.Element {
                     </p>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span className={`inline-block h-2 w-2 rounded-full ${a.bar}`} />
-                    <button
+                    <Button
                         type="button"
                         onClick={() => void loadDashboard()}
                         className="rounded-md focus-visible:outline-2"
                     >
-                        <Badge tone="neutral">Refresh feed</Badge>
-                    </button>
+                        Refresh feed
+                    </Button>
                 </div>
             </header>
 
