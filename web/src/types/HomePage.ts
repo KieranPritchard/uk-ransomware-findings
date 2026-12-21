@@ -27,6 +27,11 @@ export interface GroupRow {
     status: "Synced" | "Stale";
 }
 
+export interface SectorRow {
+    id: string | number;
+    name: string;
+}
+
 export interface VictimRow {
     id: string | number;
     organization: string;
