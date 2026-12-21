@@ -1,9 +1,68 @@
 "use client"
 
+import Badge from "@/components/ui/Badge";
+import Table, { Column } from "@/components/ui/Table";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
+import { FamilyRecord } from "@/lib/api/dashboard";
 import { useTheme } from "@/theme/ThemeProvider";
+import { FamilyRow } from "@/types/HomePage";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+// Function to get groups
+async function getFamilies(signal?: AbortSignal): Promise<FamilyRecord[]> {
+    const r = await api.get<{ groups: FamilyRecord[] }>("/groups", { signal });
+    return r.data.groups ?? [];
+}
 
 export default function Page() {
     const { a } = useTheme();
+    const [families, setFamilies] = useState<FamilyRow[]>([]);
+
+    // Brings in the routing
+    const router = useRouter();
+    const { user, loading } = useAuth<unknown>();
+
+    const familyColumns: Column<FamilyRow>[] = useMemo(
+        () => [
+            { key: "name", header: "Family" },
+            {
+                key: "snapshots",
+                header: "Snapshots",
+                align: "right",
+                render: (row) => row.snapshots.toLocaleString(),
+            },
+            { key: "share", header: "Share", align: "right" },
+            { key: "lastSeen", header: "Last Seen" },
+            {
+                key: "status",
+                header: "Status",
+                render: (row) => (
+                    <Badge tone={row.status === "Elevated" ? "warning" : "neutral"}>{row.status}</Badge>
+                ),
+            },
+        ],
+        []
+    );
+
+    // Checks if the user is logged in
+    useEffect(() => {
+        if (!loading && !user) router.replace("/login");
+    }, [loading, user, router]);
+
+    useEffect(() => {
+            getFamilies().then((records) => {
+                setFamilies(records.map((family) => ({
+                    id: family._id,
+                    name: family.family,
+                    snapshots: family.count ?? 0,
+                    share: "—",
+                    lastSeen: family.sourceUpdatedAt ?? "Unknown",
+                    status: (family.count ?? 0) > 0 ? "Elevated" : "Stable",
+                })));
+            });
+        }, []);
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
@@ -22,6 +81,15 @@ export default function Page() {
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 </div>
             </header>
+
+            {/* Displays the table */}
+            <section aria-label="Group data">
+                <Table
+                    columns={familyColumns}
+                    rows={families}
+                    getRowKey={(group) => group.id}
+                />
+            </section>
         </div>
     )
 }
