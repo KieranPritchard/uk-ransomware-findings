@@ -9,66 +9,7 @@ import Table, { type Column } from "@/components/ui/Table";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { Tone } from "@/theme/tones";
 import { fetchDashboardFromEndpoints } from "@/lib/api/dashboard";
-
-interface DashboardSummary {
-    groupsCount: number;
-    groupsDelta: string;
-    victimsCount: number;
-    victimsDelta: string;
-    familiesCount: number;
-    familiesDelta: string;
-    snapshotsCount: number;
-    snapshotsDelta: string;
-}
-
-interface SnapshotRow {
-    id: string | number;
-    family: string;
-    source: string;
-    credentials: number;
-    capturedAt: string;
-    status: "Indexed" | "Pending";
-}
-
-interface GroupRow {
-    id: string | number;
-    name: string;
-    aliases: string;
-    activeVictims: number;
-    lastSeen: string;
-    status: "Synced" | "Stale";
-}
-
-interface VictimRow {
-    id: string | number;
-    organization: string;
-    sector: string;
-    group: string;
-    discoveredAt: string;
-    status: "Live" | "Monitoring";
-}
-
-interface FamilyRow {
-    id: string | number;
-    name: string;
-    snapshots: number;
-    share: string;
-    lastSeen: string;
-    status: "Elevated" | "Stable";
-}
-
-const dashboardApi = {
-    getSummary: (signal?: AbortSignal) =>
-        axios.get<DashboardSummary>("/api/dashboard/summary", { signal }).then(({ data }) => data),
-    getSnapshots: (signal?: AbortSignal) =>
-        axios.get<SnapshotRow[]>("/api/dashboard/snapshots", { signal }).then(({ data }) => data),
-    getGroups: (signal?: AbortSignal) =>
-        axios.get<GroupRow[]>("/api/dashboard/groups", { signal }).then(({ data }) => data),
-    getVictims: (signal?: AbortSignal) =>
-        axios.get<VictimRow[]>("/api/dashboard/victims", { signal }).then(({ data }) => data),
-    getFamilies: (signal?: AbortSignal) =>
-        axios.get<FamilyRow[]>("/api/dashboard/families", { signal }).then(({ data }) => data),
-};
+import { DashboardSummary, FamilyRow, GroupRow, SnapshotRow, VictimRow } from "@/types/HomePage";
 
 // Per-tab request state so one failing endpoint does not block the rest
 interface SectionState<T> {
