@@ -1,9 +1,71 @@
 "use client"
 
+import Badge from "@/components/ui/Badge";
+import Table, { Column } from "@/components/ui/Table";
+import { useAuth } from "@/context/AuthContext";
+import { api } from "@/lib/api";
+import { SnapshotRecord } from "@/lib/api/dashboard";
 import { useTheme } from "@/theme/ThemeProvider";
+import { SnapshotRow } from "@/types/HomePage";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+
+// Function to get groups
+async function getSnapshots(signal?: AbortSignal): Promise<SnapshotRecord[]> {
+    const r = await api.get<{ groups: SnapshotRecord[] }>("/snapshots", { signal });
+    return r.data.groups ?? [];
+}
 
 export default function Page() {
     const { a } = useTheme();
+    const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
+
+    // Brings in the routing
+    const router = useRouter();
+    const { user, loading } = useAuth<unknown>();
+
+    // Table column definitions per tab
+    const snapshotColumns: Column<SnapshotRow>[] = useMemo(
+        () => [
+            { key: "id", header: "Snapshot ID" },
+            { key: "family", header: "Family" },
+            { key: "source", header: "Source" },
+            {
+                key: "credentials",
+                header: "Credentials",
+                align: "right",
+                render: (row) => row.credentials.toLocaleString(),
+            },
+            { key: "capturedAt", header: "Captured" },
+            {
+                key: "status",
+                header: "Status",
+                render: (row) => (
+                    <Badge tone={row.status === "Indexed" ? "success" : "warning"}>{row.status}</Badge>
+                ),
+            },
+        ],
+        []
+    );
+
+    // Checks if the user is logged in
+    useEffect(() => {
+        if (!loading && !user) router.replace("/login");
+    }, [loading, user, router]);
+
+    // Gets the snapshots
+    useEffect(() => {
+        getSnapshots().then((records) => {
+            setSnapshots(records.map((snapshot) => ({
+                id: snapshot._id,
+                family: "Unknown",
+                source: "API",
+                credentials: 0,
+                capturedAt: snapshot.sourceUpdatedAt ?? snapshot.createdAt ?? "Unknown",
+                status: snapshot.sourceUpdatedAt ? "Indexed" : "Pending",
+            })));
+        });
+    }, []);
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
@@ -22,6 +84,15 @@ export default function Page() {
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 </div>
             </header>
+
+            {/* Displays the table */}
+            <section aria-label="Group data">
+                <Table
+                    columns={snapshotColumns}
+                    rows={snapshots}
+                    getRowKey={(group) => group.id}
+                />
+            </section>
         </div>
     )
 }
