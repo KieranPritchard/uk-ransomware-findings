@@ -27,10 +27,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-        <ThemeProvider accent="pink" >
+        <ThemeProvider accent="pink" surface="gray">
           <AuthProviders>
             <ToastProvider>
-              {children}
+              <div className="min-h-full flex flex-1 flex-col">
+                {children}
+              </div>
             </ToastProvider>
           </AuthProviders>
         </ThemeProvider>
@@ -38,3 +40,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+

@@ -6,6 +6,7 @@ import { useForm } from '../../context/FormContext';
 import { useTheme } from '../../theme/ThemeProvider';
 import FormField from '../forms/FormField';
 import type { LoginData } from '../../types/LoginData';
+import Button from '../ui/Button';
 
 // Defines the types for the login form props
 export interface LoginFormProps {
@@ -76,13 +77,13 @@ export default function LoginForm({
                 </div>
             </div>
 
-            <button
+            <Button
                 type="submit"
                 disabled={submitting}
-                className={`mt-2 w-full rounded-lg px-4 py-2.5 font-medium shadow-xs transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${a.fill} ${a.fillHover} ${a.outline}`}
+                fullWidth={true}
             >
                 {submitting ? 'Signing in…' : 'Sign in'}
-            </button>
+            </Button>
 
             <p className="border-t border-slate-100 pt-3 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
                 Don&apos;t have an account?{' '}

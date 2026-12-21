@@ -25,7 +25,6 @@ export interface NavItem {
     icon: LucideIcon;
 }
 
-// Default navigation items. Edit these, or pass your own through the `items` prop
 const defaultNavItems: NavItem[] = [
     { path: '/home', label: 'Home', icon: Home },
     { path: '/groups', label: 'Groups', icon: Group },
@@ -46,9 +45,16 @@ interface NavigationBarProps {
 
 const spring = { type: 'spring', stiffness: 320, damping: 32 } as const;
 
-function FadeLabel({ children }: { children: React.ReactNode }): React.JSX.Element {
+function FadeLabel({
+    children,
+    id,
+}: {
+    children: React.ReactNode;
+    id: string;
+}): React.JSX.Element {
     return (
         <motion.span
+            key={id}
             initial={{ opacity: 0, x: -8 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -8 }}
@@ -67,13 +73,23 @@ export default function NavigationBar({
     defaultCollapsed = false,
     onLogout,
 }: NavigationBarProps): React.JSX.Element {
-    const pathname = usePathname();
-    const { a } = useTheme();
+    const pathname = usePathname() ?? '';
+    const { a, s } = useTheme();
     const [isCollapsed, setIsCollapsed] = useState<boolean>(defaultCollapsed);
-    const toggleSidebar = (): void => setIsCollapsed((prev: boolean): boolean => !prev);
+    const toggleSidebar = (): void => setIsCollapsed((prev) => !prev);
 
     const logoIcon = logo ?? <LayoutGrid size={20} strokeWidth={2.4} />;
     const tileClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${a.fill}`;
+
+    const railClasses =
+        s?.rail ?? 'bg-white border-slate-200 dark:bg-slate-950 dark:border-slate-800';
+    const dividerClass = s?.cardHeaderBorder ?? 'border-slate-200 dark:border-slate-800';
+    const textPrimary = s?.textPrimary ?? 'text-slate-900 dark:text-white';
+    const textSecondary = s?.textSecondary ?? 'text-slate-500 dark:text-slate-400';
+    const navIdle = s?.navIdle ?? 'text-slate-500 dark:text-slate-400';
+    const navHover =
+        s?.navHover ??
+        'hover:bg-slate-900/5 hover:text-slate-900 dark:hover:bg-white/5 dark:hover:text-slate-100';
 
     return (
         <MotionConfig reducedMotion="user">
@@ -81,7 +97,7 @@ export default function NavigationBar({
                 initial={false}
                 animate={{ width: isCollapsed ? 72 : 256 }}
                 transition={spring}
-                className="relative flex h-screen shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-3 text-slate-500 dark:border-white/5 dark:bg-slate-950 dark:text-slate-400"
+                className={`relative flex h-screen shrink-0 flex-col justify-between overflow-x-clip border-r p-3 ${railClasses} ${textSecondary}`}
             >
                 <div>
                     {/* Brand + toggle. When collapsed, the logo itself is the expand button */}
@@ -116,7 +132,7 @@ export default function NavigationBar({
                                         initial={{ opacity: 0, x: -8 }}
                                         animate={{ opacity: 1, x: 0 }}
                                         transition={{ duration: 0.15 }}
-                                        className="truncate text-base font-semibold tracking-tight text-slate-900 dark:text-white"
+                                        className={`truncate text-base font-semibold tracking-tight ${textPrimary}`}
                                     >
                                         {appName}
                                     </motion.span>
@@ -126,7 +142,7 @@ export default function NavigationBar({
                                     onClick={toggleSidebar}
                                     whileTap={{ scale: 0.9 }}
                                     aria-label="Collapse sidebar"
-                                    className={`rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-slate-700 focus-visible:outline-2 dark:text-slate-500 dark:hover:bg-white/5 dark:hover:text-slate-200 ${a.outline}`}
+                                    className={`rounded-lg p-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${navIdle} ${navHover} ${a.outline}`}
                                 >
                                     <PanelLeftClose size={18} />
                                 </motion.button>
@@ -148,10 +164,8 @@ export default function NavigationBar({
                                     href={item.path}
                                     aria-current={isActive ? 'page' : undefined}
                                     title={isCollapsed ? item.label : undefined}
-                                    className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 ${a.outline} ${
-                                        isActive
-                                            ? a.softText
-                                            : 'text-slate-500 hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-100'
+                                    className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${a.outline} ${
+                                        isActive ? a.softText : `${navIdle} ${navHover}`
                                     }`}
                                 >
                                     {isActive && (
@@ -170,7 +184,9 @@ export default function NavigationBar({
                                     )}
                                     <Icon size={20} className="relative shrink-0" />
                                     <AnimatePresence initial={false}>
-                                        {!isCollapsed && <FadeLabel key="label">{item.label}</FadeLabel>}
+                                        {!isCollapsed && (
+                                            <FadeLabel id={`nav-${item.path}`}>{item.label}</FadeLabel>
+                                        )}
                                     </AnimatePresence>
                                 </Link>
                             );
@@ -179,17 +195,17 @@ export default function NavigationBar({
                 </div>
 
                 {onLogout && (
-                    <div className="border-t border-slate-200 pt-3 dark:border-white/5">
+                    <div className={`border-t pt-3 ${dividerClass}`}>
                         <motion.button
                             type="button"
                             onClick={onLogout}
                             whileTap={{ scale: 0.97 }}
                             title={isCollapsed ? 'Log out' : undefined}
-                            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-red-500/10 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-red-500 dark:text-slate-400 dark:hover:text-red-400"
+                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-red-500/10 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:hover:text-red-400 ${navIdle}`}
                         >
                             <LogOut size={20} className="shrink-0" />
                             <AnimatePresence initial={false}>
-                                {!isCollapsed && <FadeLabel key="label">Log out</FadeLabel>}
+                                {!isCollapsed && <FadeLabel id="logout">Log out</FadeLabel>}
                             </AnimatePresence>
                         </motion.button>
                     </div>
