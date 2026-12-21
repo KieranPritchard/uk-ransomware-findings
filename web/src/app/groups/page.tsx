@@ -1,9 +1,52 @@
 "use client"
 
+import Badge from "@/components/ui/Badge";
+import Table, { Column } from "@/components/ui/Table";
+import { api } from "@/lib/api";
+import { GroupRecord } from "@/lib/api/dashboard";
 import { useTheme } from "@/theme/ThemeProvider";
+import { GroupRow } from "@/types/HomePage";
+import { useEffect, useMemo, useState } from "react";
+
+async function getGroups(signal?: AbortSignal): Promise<GroupRecord[]> {
+    const r = await api.get<{ groups: GroupRecord[] }>("/groups", { signal });
+    return r.data.groups ?? [];
+}
 
 export default function Page() {
     const { a } = useTheme();
+    const [groups, setGroups] = useState<GroupRow[]>([]);
+
+    // Gets the group columns 
+    const groupColumns: Column<GroupRow>[] = useMemo(
+        () => [
+            { key: "name", header: "Group" },
+            { key: "aliases", header: "Aliases" },
+            { key: "activeVictims", header: "Victims", align: "right" },
+            { key: "lastSeen", header: "Last Seen" },
+            {
+                key: "status",
+                header: "Status",
+                render: (row) => (
+                    <Badge tone={row.status === "Synced" ? "success" : "info"}>{row.status}</Badge>
+                ),
+            },
+        ],
+        []
+    );
+
+    useEffect(() => {
+        getGroups().then((records) => {
+            setGroups(records.map((group) => ({
+            id: group._id,
+            name: group.name,
+            aliases: "",
+            activeVictims: 0,
+            lastSeen: group.updatedAt ?? group.createdAt ?? "Unknown",
+            status: "Synced",
+            })));
+        });
+    }, []);
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
@@ -22,6 +65,15 @@ export default function Page() {
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 </div>
             </header>
+
+            {/* Displays the table */}
+            <section aria-label="Group data">
+                <Table
+                    columns={groupColumns}
+                    rows={groups}
+                    getRowKey={(group) => group.id}
+                />
+            </section>
         </div>
     )
 }
