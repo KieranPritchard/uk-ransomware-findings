@@ -5,16 +5,17 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import {
-    Bell,
-    BarChart3,
-    FolderKanban,
     LayoutGrid,
     LogOut,
     PanelLeftClose,
     PanelLeftOpen,
-    Settings,
     type LucideIcon,
     Home,
+    Group,
+    ChartPie,
+    User,
+    Users,
+    Camera,
 } from 'lucide-react';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -27,7 +28,11 @@ export interface NavItem {
 // Default navigation items. Edit these, or pass your own through the `items` prop
 const defaultNavItems: NavItem[] = [
     { path: '/home', label: 'Home', icon: Home },
-    
+    { path: '/groups', label: 'Groups', icon: Group },
+    { path: '/sectors', label: 'Sectors', icon: ChartPie },
+    { path: '/victims', label: 'Victims', icon: User },
+    { path: '/families', label: 'Families', icon: Users },
+    { path: '/snapshots', label: 'Snapshots', icon: Camera },
 ];
 
 interface NavigationBarProps {
