@@ -1,172 +1,98 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import Card from "@/components/ui/Card";
-import Badge from "@/components/ui/Badge"; // Adjust path if Badge lives under @/components/ui/Badge
-import Tabs, { type TabItem } from "@/components/ui/Tabs"; // Adjust path if Tabs lives under @/components/ui/Tabs
-import Table, { type Column } from "@/components/ui/Table"; // Adjust path if Table lives under @/components/ui/Table
+import Badge from "@/components/ui/Badge";
+import Tabs, { type TabItem } from "@/components/ui/Tabs";
+import Table, { type Column } from "@/components/ui/Table";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { Tone } from "@/theme/tones";
 
-// Defines a KPI
-interface KpiItem {
-    title: string;
-    value: string;
-    delta: string;
-    tone: Tone | "accent";
-    hint: string;
+interface DashboardSummary {
+    groupsCount: number;
+    groupsDelta: string;
+    victimsCount: number;
+    victimsDelta: string;
+    familiesCount: number;
+    familiesDelta: string;
+    snapshotsCount: number;
+    snapshotsDelta: string;
 }
 
-// Defines the rows for the tables
 interface SnapshotRow {
-    id: string;
+    id: string | number;
     family: string;
     source: string;
     credentials: number;
     capturedAt: string;
-    status: "Queued" | "Indexed";
+    status: "Indexed" | "Pending";
 }
 
 interface GroupRow {
-    id: string;
+    id: string | number;
     name: string;
     aliases: string;
     activeVictims: number;
     lastSeen: string;
-    status: "Synced" | "Monitoring";
+    status: "Synced" | "Stale";
 }
 
 interface VictimRow {
-    id: string;
+    id: string | number;
     organization: string;
     sector: string;
     group: string;
     discoveredAt: string;
-    status: "Live" | "Pending";
+    status: "Live" | "Monitoring";
 }
 
 interface FamilyRow {
-    id: string;
+    id: string | number;
     name: string;
     snapshots: number;
     share: string;
     lastSeen: string;
-    status: "No alerts" | "Elevated";
+    status: "Elevated" | "Stable";
 }
 
-// Stores the kpis
-const kpis: KpiItem[] = [
-    {
-        title: "Number of Groups",
-        value: "—",
-        delta: "0% vs 7d",
-        tone: "accent",
-        hint: "Tracked threat actors",
-    },
-    {
-        title: "Number of Victims",
-        value: "—",
-        delta: "Pending feed",
-        tone: "warning",
-        hint: "Reported incidents",
-    },
-    {
-        title: "Number of Infostealer Families",
-        value: "—",
-        delta: "Synced",
-        tone: "success",
-        hint: "Active malware strains",
-    },
-    {
-        title: "Number of Infostealer Snapshots",
-        value: "—",
-        delta: "No alerts",
-        tone: "neutral",
-        hint: "Indexed log captures",
-    },
-];
+const dashboardApi = {
+    getSummary: (signal?: AbortSignal) =>
+        axios.get<DashboardSummary>("/api/dashboard/summary", { signal }).then(({ data }) => data),
+    getSnapshots: (signal?: AbortSignal) =>
+        axios.get<SnapshotRow[]>("/api/dashboard/snapshots", { signal }).then(({ data }) => data),
+    getGroups: (signal?: AbortSignal) =>
+        axios.get<GroupRow[]>("/api/dashboard/groups", { signal }).then(({ data }) => data),
+    getVictims: (signal?: AbortSignal) =>
+        axios.get<VictimRow[]>("/api/dashboard/victims", { signal }).then(({ data }) => data),
+    getFamilies: (signal?: AbortSignal) =>
+        axios.get<FamilyRow[]>("/api/dashboard/families", { signal }).then(({ data }) => data),
+};
 
-// Swap these mock arrays with API/Server Component data when wiring live feeds
-const snapshotRows: SnapshotRow[] = [
-    {
-        id: "snp-1042",
-        family: "Lumma",
-        source: "telegram-feed-02",
-        credentials: 1280,
-        capturedAt: "12m ago",
-        status: "Queued",
-    },
-    {
-        id: "snp-1041",
-        family: "RedLine",
-        source: "sensor-eu-west",
-        credentials: 640,
-        capturedAt: "48m ago",
-        status: "Indexed",
-    },
-];
+// Per-tab request state so one failing endpoint does not block the rest
+interface SectionState<T> {
+    rows: T[];
+    loading: boolean;
+    error: string | null;
+}
 
-const groupRows: GroupRow[] = [
-    {
-        id: "grp-01",
-        name: "LockBit 3.0",
-        aliases: "ABCD",
-        activeVictims: 34,
-        lastSeen: "2h ago",
-        status: "Synced",
-    },
-    {
-        id: "grp-02",
-        name: "Play",
-        aliases: "Balloonfly",
-        activeVictims: 19,
-        lastSeen: "6h ago",
-        status: "Monitoring",
-    },
-];
+const initialSection = <T,>(): SectionState<T> => ({
+    rows: [],
+    loading: true,
+    error: null,
+});
 
-const victimRows: VictimRow[] = [
-    {
-        id: "vic-881",
-        organization: "Northbridge Logistics",
-        sector: "Supply Chain",
-        group: "LockBit 3.0",
-        discoveredAt: "1h ago",
-        status: "Live",
-    },
-    {
-        id: "vic-880",
-        organization: "Helios BioLabs",
-        sector: "Healthcare",
-        group: "Play",
-        discoveredAt: "5h ago",
-        status: "Pending",
-    },
-];
+function getAxiosErrorMessage(err: unknown, fallback: string): string {
+    if (axios.isAxiosError<{ message?: string }>(err)) {
+        return err.response?.data?.message ?? err.message ?? fallback;
+    }
+    return err instanceof Error ? err.message : fallback;
+}
 
-const familyRows: FamilyRow[] = [
-    {
-        id: "fam-01",
-        name: "Lumma",
-        snapshots: 412,
-        share: "38%",
-        lastSeen: "12m ago",
-        status: "Elevated",
-    },
-    {
-        id: "fam-02",
-        name: "Vidar",
-        snapshots: 198,
-        share: "18%",
-        lastSeen: "3h ago",
-        status: "No alerts",
-    },
-];
-
-function EmptyTableState({ message }: { message: string }): React.JSX.Element {
+function TableStateBox({ message, tone = "neutral" }: { message: string; tone?: Tone | "accent" }) {
     return (
-        <div className="flex h-36 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-400 dark:border-slate-800 dark:text-slate-500">
-            {message}
+        <div className="flex h-36 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            <Badge tone={tone}>{message}</Badge>
         </div>
     );
 }
@@ -174,9 +100,132 @@ function EmptyTableState({ message }: { message: string }): React.JSX.Element {
 export default function HomePage(): React.JSX.Element {
     const { a } = useTheme();
 
-    // Defines the table tabs
-    const tableTabs: TabItem[] = useMemo(() => {
-        const snapshotColumns: Column<SnapshotRow>[] = [
+    // Dashboard summary KPIs and tabbed table datasets
+    const [summary, setSummary] = useState<DashboardSummary | null>(null);
+    const [snapshots, setSnapshots] = useState<SectionState<SnapshotRow>>(initialSection);
+    const [groups, setGroups] = useState<SectionState<GroupRow>>(initialSection);
+    const [victims, setVictims] = useState<SectionState<VictimRow>>(initialSection);
+    const [families, setFamilies] = useState<SectionState<FamilyRow>>(initialSection);
+
+    // Fetches all dashboard endpoints in parallel and isolates partial failures
+    const loadDashboard = useCallback(async (signal?: AbortSignal) => {
+        setSnapshots((s) => ({ ...s, loading: true, error: null }));
+        setGroups((s) => ({ ...s, loading: true, error: null }));
+        setVictims((s) => ({ ...s, loading: true, error: null }));
+        setFamilies((s) => ({ ...s, loading: true, error: null }));
+
+        const [summaryRes, snapRes, grpRes, vicRes, famRes] = await Promise.allSettled([
+            dashboardApi.getSummary(signal),
+            dashboardApi.getSnapshots(signal),
+            dashboardApi.getGroups(signal),
+            dashboardApi.getVictims(signal),
+            dashboardApi.getFamilies(signal),
+        ]);
+
+        if (signal?.aborted) return;
+
+        if (summaryRes.status === "fulfilled") setSummary(summaryRes.value);
+
+        setSnapshots(
+            snapRes.status === "fulfilled"
+                ? { rows: snapRes.value, loading: false, error: null }
+                : {
+                      rows: [],
+                      loading: false,
+                      error: axios.isCancel(snapRes.reason)
+                          ? null
+                          : getAxiosErrorMessage(snapRes.reason, "Failed to load snapshots."),
+                  }
+        );
+
+        setGroups(
+            grpRes.status === "fulfilled"
+                ? { rows: grpRes.value, loading: false, error: null }
+                : {
+                      rows: [],
+                      loading: false,
+                      error: axios.isCancel(grpRes.reason)
+                          ? null
+                          : getAxiosErrorMessage(grpRes.reason, "Failed to load groups."),
+                  }
+        );
+
+        setVictims(
+            vicRes.status === "fulfilled"
+                ? { rows: vicRes.value, loading: false, error: null }
+                : {
+                      rows: [],
+                      loading: false,
+                      error: axios.isCancel(vicRes.reason)
+                          ? null
+                          : getAxiosErrorMessage(vicRes.reason, "Failed to load victims."),
+                  }
+        );
+
+        setFamilies(
+            famRes.status === "fulfilled"
+                ? { rows: famRes.value, loading: false, error: null }
+                : {
+                      rows: [],
+                      loading: false,
+                      error: axios.isCancel(famRes.reason)
+                          ? null
+                          : getAxiosErrorMessage(famRes.reason, "Failed to load families."),
+                  }
+        );
+    }, []);
+
+    // Cancel in-flight axios requests on unmount
+    useEffect(() => {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => {
+            void loadDashboard(controller.signal);
+        }, 0);
+
+        return () => {
+            window.clearTimeout(timeoutId);
+            controller.abort();
+        };
+    }, [loadDashboard]);
+
+    // KPI card definitions derived from the latest summary response
+    const kpis = useMemo(
+        () => [
+            {
+                title: "Number of Groups",
+                value: summary ? summary.groupsCount.toLocaleString() : "—",
+                delta: summary?.groupsDelta ?? "0% vs 7d",
+                tone: "accent" as const,
+                hint: "Tracked threat actors",
+            },
+            {
+                title: "Number of Victims",
+                value: summary ? summary.victimsCount.toLocaleString() : "—",
+                delta: summary?.victimsDelta ?? "Pending feed",
+                tone: "warning" as const,
+                hint: "Reported incidents",
+            },
+            {
+                title: "Number of Infostealer Families",
+                value: summary ? summary.familiesCount.toLocaleString() : "—",
+                delta: summary?.familiesDelta ?? "Synced",
+                tone: "success" as const,
+                hint: "Active malware strains",
+            },
+            {
+                title: "Number of Infostealer Snapshots",
+                value: summary ? summary.snapshotsCount.toLocaleString() : "—",
+                delta: summary?.snapshotsDelta ?? "No alerts",
+                tone: "neutral" as const,
+                hint: "Indexed log captures",
+            },
+        ],
+        [summary]
+    );
+
+    // Table column definitions per tab
+    const snapshotColumns: Column<SnapshotRow>[] = useMemo(
+        () => [
             { key: "id", header: "Snapshot ID" },
             { key: "family", header: "Family" },
             { key: "source", header: "Source" },
@@ -194,9 +243,12 @@ export default function HomePage(): React.JSX.Element {
                     <Badge tone={row.status === "Indexed" ? "success" : "warning"}>{row.status}</Badge>
                 ),
             },
-        ];
+        ],
+        []
+    );
 
-        const groupColumns: Column<GroupRow>[] = [
+    const groupColumns: Column<GroupRow>[] = useMemo(
+        () => [
             { key: "name", header: "Group" },
             { key: "aliases", header: "Aliases" },
             { key: "activeVictims", header: "Victims", align: "right" },
@@ -208,9 +260,12 @@ export default function HomePage(): React.JSX.Element {
                     <Badge tone={row.status === "Synced" ? "success" : "info"}>{row.status}</Badge>
                 ),
             },
-        ];
+        ],
+        []
+    );
 
-        const victimColumns: Column<VictimRow>[] = [
+    const victimColumns: Column<VictimRow>[] = useMemo(
+        () => [
             { key: "organization", header: "Organization" },
             { key: "sector", header: "Sector" },
             { key: "group", header: "Attributed Group" },
@@ -222,9 +277,12 @@ export default function HomePage(): React.JSX.Element {
                     <Badge tone={row.status === "Live" ? "accent" : "warning"}>{row.status}</Badge>
                 ),
             },
-        ];
+        ],
+        []
+    );
 
-        const familyColumns: Column<FamilyRow>[] = [
+    const familyColumns: Column<FamilyRow>[] = useMemo(
+        () => [
             { key: "name", header: "Family" },
             {
                 key: "snapshots",
@@ -241,91 +299,130 @@ export default function HomePage(): React.JSX.Element {
                     <Badge tone={row.status === "Elevated" ? "warning" : "neutral"}>{row.status}</Badge>
                 ),
             },
-        ];
+        ],
+        []
+    );
 
-        return [
-            {
-                id: "snapshots",
-                label: "Recent Snapshots",
-                content: (
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Ingestion status</span>
-                            <Badge tone="warning">Queued</Badge>
-                        </div>
-                        <Table
-                            caption="Recent infostealer snapshots"
-                            columns={snapshotColumns}
-                            rows={snapshotRows}
-                            getRowKey={(row) => row.id}
-                            empty={<EmptyTableState message="No snapshots ingested yet." />}
-                        />
+    // Shared loading / error / empty wrapper for each tab table
+    const renderSectionTable = <T,>(
+        state: SectionState<T>,
+        columns: Column<T>[],
+        getRowKey: (row: T) => string | number,
+        caption: string,
+        emptyMessage: string
+    ) => {
+        if (state.loading) {
+            return <TableStateBox message="Loading…" tone="info" />;
+        }
+        if (state.error) {
+            return (
+                <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 text-sm">
+                    <Badge tone="warning">{state.error}</Badge>
+                    <button
+                        type="button"
+                        onClick={() => void loadDashboard()}
+                        className="text-xs font-medium underline"
+                    >
+                        Retry
+                    </button>
+                </div>
+            );
+        }
+        return (
+            <Table
+                caption={caption}
+                columns={columns}
+                rows={state.rows}
+                getRowKey={getRowKey}
+                empty={<TableStateBox message={emptyMessage} tone="neutral" />}
+            />
+        );
+    };
+
+    const tableTabs: TabItem[] = [
+        {
+            id: "snapshots",
+            label: "Recent Snapshots",
+            content: (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Ingestion status</span>
+                        <Badge tone={snapshots.error ? "warning" : "success"}>
+                            {snapshots.loading ? "Syncing" : snapshots.error ? "Error" : "Live"}
+                        </Badge>
                     </div>
-                ),
-            },
-            {
-                id: "groups",
-                label: "Groups",
-                content: (
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Feed sync</span>
-                            <Badge tone="success">Synced</Badge>
-                        </div>
-                        <Table
-                            caption="Tracked threat actor groups"
-                            columns={groupColumns}
-                            rows={groupRows}
-                            getRowKey={(row) => row.id}
-                            empty={<EmptyTableState message="No groups tracked yet." />}
-                        />
+                    {renderSectionTable(
+                        snapshots,
+                        snapshotColumns,
+                        (row) => row.id,
+                        "Recent infostealer snapshots",
+                        "No snapshots ingested yet."
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: "groups",
+            label: "Groups",
+            content: (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Feed sync</span>
+                        <Badge tone="success">Synced</Badge>
                     </div>
-                ),
-            },
-            {
-                id: "victims",
-                label: "Victims",
-                content: (
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Incident stream</span>
-                            <Badge tone="accent">Live</Badge>
-                        </div>
-                        <Table
-                            caption="Reported victim incidents"
-                            columns={victimColumns}
-                            rows={victimRows}
-                            getRowKey={(row) => row.id}
-                            empty={<EmptyTableState message="No victim records available." />}
-                        />
+                    {renderSectionTable(
+                        groups,
+                        groupColumns,
+                        (row) => row.id,
+                        "Tracked threat actor groups",
+                        "No groups tracked yet."
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: "victims",
+            label: "Victims",
+            content: (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Incident stream</span>
+                        <Badge tone="accent">Live</Badge>
                     </div>
-                ),
-            },
-            {
-                id: "families",
-                label: "Infostealer Families",
-                content: (
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Strain telemetry</span>
-                            <Badge tone="neutral">No alerts</Badge>
-                        </div>
-                        <Table
-                            caption="Active infostealer families"
-                            columns={familyColumns}
-                            rows={familyRows}
-                            getRowKey={(row) => row.id}
-                            empty={<EmptyTableState message="No infostealer families indexed." />}
-                        />
+                    {renderSectionTable(
+                        victims,
+                        victimColumns,
+                        (row) => row.id,
+                        "Reported victim incidents",
+                        "No victim records available."
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: "families",
+            label: "Infostealer Families",
+            content: (
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Strain telemetry</span>
+                        <Badge tone="neutral">No alerts</Badge>
                     </div>
-                ),
-            },
-        ];
-    }, []);
+                    {renderSectionTable(
+                        families,
+                        familyColumns,
+                        (row) => row.id,
+                        "Active infostealer families",
+                        "No infostealer families indexed."
+                    )}
+                </div>
+            ),
+        },
+    ];
 
     return (
         <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
-            {/* Page header */}
+            {/* Page header & manual refresh trigger */}
             <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <div className="flex items-center gap-2.5">
@@ -340,11 +437,17 @@ export default function HomePage(): React.JSX.Element {
                 </div>
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span className={`inline-block h-2 w-2 rounded-full ${a.bar}`} />
-                    <Badge tone="neutral">Awaiting feed</Badge>
+                    <button
+                        type="button"
+                        onClick={() => void loadDashboard()}
+                        className="rounded-md focus-visible:outline-2"
+                    >
+                        <Badge tone="neutral">Refresh feed</Badge>
+                    </button>
                 </div>
             </header>
 
-            {/* KPI row (4 across on desktop) */}
+            {/* KPI cards */}
             <section aria-label="Key metrics" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {kpis.map((kpi) => (
                     <Card
@@ -392,7 +495,8 @@ export default function HomePage(): React.JSX.Element {
                 </Card>
             </section>
 
-            {/* Recent records table with Tabs */}
+
+            {/* Tabbed records explorer */}
             <section aria-label="Recent activity">
                 <Card title="Records Explorer" className="border-slate-200/80 dark:border-slate-800">
                     <div className="mt-2">
