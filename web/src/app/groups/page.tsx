@@ -2,12 +2,15 @@
 
 import Badge from "@/components/ui/Badge";
 import Table, { Column } from "@/components/ui/Table";
+import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { GroupRecord } from "@/lib/api/dashboard";
 import { useTheme } from "@/theme/ThemeProvider";
 import { GroupRow } from "@/types/HomePage";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+// Function to get groups
 async function getGroups(signal?: AbortSignal): Promise<GroupRecord[]> {
     const r = await api.get<{ groups: GroupRecord[] }>("/groups", { signal });
     return r.data.groups ?? [];
@@ -16,6 +19,10 @@ async function getGroups(signal?: AbortSignal): Promise<GroupRecord[]> {
 export default function Page() {
     const { a } = useTheme();
     const [groups, setGroups] = useState<GroupRow[]>([]);
+
+    // Brings in the routing
+    const router = useRouter();
+    const { user, loading } = useAuth<unknown>();
 
     // Gets the group columns 
     const groupColumns: Column<GroupRow>[] = useMemo(
@@ -34,6 +41,11 @@ export default function Page() {
         ],
         []
     );
+
+    // Checks if the user is logged in
+    useEffect(() => {
+        if (!loading && !user) router.replace("/login");
+    }, [loading, user, router]);
 
     useEffect(() => {
         getGroups().then((records) => {
