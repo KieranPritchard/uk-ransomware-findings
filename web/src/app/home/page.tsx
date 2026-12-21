@@ -10,6 +10,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 import type { Tone } from "@/theme/tones";
 import { fetchDashboardFromEndpoints } from "@/lib/api/dashboard";
 import { DashboardSummary, FamilyRow, GroupRow, SnapshotRow, VictimRow } from "@/types/HomePage";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 // Per-tab request state so one failing endpoint does not block the rest
 interface SectionState<T> {
@@ -41,6 +43,10 @@ function TableStateBox({ message, tone = "neutral" }: { message: string; tone?: 
 
 export default function HomePage(): React.JSX.Element {
     const { a } = useTheme();
+
+    // Brings in the routing
+    const router = useRouter();
+    const { user, loading } = useAuth<unknown>();
 
     // Dashboard summary KPIs and tabbed table datasets
     const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -114,6 +120,11 @@ export default function HomePage(): React.JSX.Element {
         setVictims(toSection(victimRows, errors.victims, "Failed to load victims."));
         setFamilies(toSection(familyRows, errors.families, "Failed to load families."));
     }, []);
+
+    // Checks if a user is logged in
+    useEffect(() => {
+        if (!loading && !user) router.replace("/login");
+    }, [loading, user, router]);
 
 
     // Cancel in-flight axios requests on unmount
