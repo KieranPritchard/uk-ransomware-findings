@@ -96,15 +96,15 @@ export default function HomePage(): React.JSX.Element {
             id: group._id,
             name: group.name,
             aliases: "",
-            activeVictims: 0,
+            activeVictims: group.victimCount ?? 0,
             lastSeen: group.updatedAt ?? group.createdAt ?? "Unknown",
             status: "Synced",
         }));
         const victimRows: VictimRow[] = data.victims.map((victim) => ({
             id: victim._id,
             organization: victim.organization ?? victim.name ?? "Unknown",
-            sector: "Unknown",
-            group: "Unknown",
+            sector: victim.sector ?? "Unknown",
+            group: victim.group ?? "Unknown",
             discoveredAt: victim.discoveredAt ?? "Unknown",
             status: "Live",
         }));

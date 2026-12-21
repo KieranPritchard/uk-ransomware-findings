@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 import { snapshotSchema } from "../schema/snapshot.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { InfostealerFamily } from "../models/InforstealerFamily.js";
+import { getUkVictimIds } from "../lib/ukVictimIds.js";
+import { Victim } from "../models/Victims.js";
 
 // Creates a new router
 const router = Router();
@@ -12,7 +14,8 @@ const router = Router();
 router.get("/snapshots", async (request: Request, response: Response, next: NextFunction) => {
     try {
         // Extracts all of the groups from the database
-        const snapshots = await InfostealerSnapshot.find({});
+        const victimIds = await getUkVictimIds();
+        const snapshots = await InfostealerSnapshot.find({ victimId: { $in: victimIds } });
 
         // Sends back the groups (an empty list is a valid result)
         return response.status(200).json({ snapshots });
@@ -31,7 +34,11 @@ router.get("/snapshots/:id", async (request: Request, response: Response, next: 
 
     try {
         // Finds the group based on the id
-        const snapshot = await InfostealerSnapshot.findById(id);
+        const victimIds = await getUkVictimIds();
+        const snapshot = await InfostealerSnapshot.findOne({
+            _id: id,
+            victimId: { $in: victimIds },
+        });
         if (!snapshot) {
             return response.status(404).json({ errors: { id: ["Group not found"] } });
         }
@@ -55,6 +62,14 @@ router.post("/snapshots", async (request: Request, response: Response, next: Nex
     const snapshotData = result.data;
 
     try {
+        const victim = await Victim.exists({
+            sourceId: snapshotData.victimId,
+            country: "GB",
+        });
+        if (!victim) {
+            return response.status(404).json({ errors: { victimId: ["UK victim not found"] } });
+        }
+
         // Creates a new snapshot
         const newSnapshot = await InfostealerSnapshot.create(snapshotData);
 
@@ -85,6 +100,14 @@ router.put("/snapshots/:id", async (request: Request, response: Response, next: 
 
     // Stores the validated and normalised data
     try {
+        const victim = await Victim.exists({
+            sourceId: result.data.victimId,
+            country: "GB",
+        });
+        if (!victim) {
+            return response.status(404).json({ errors: { victimId: ["UK victim not found"] } });
+        }
+
         // Updates the snapshot and returns the new version
         const updatedSnapshot = await InfostealerSnapshot.findByIdAndUpdate(
             id,

@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 import { familySchema } from "../schema/family.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
+import { getUkVictimIds } from "../lib/ukVictimIds.js";
+import { Victim } from "../models/Victims.js";
 
 // Creates a new router
 const router = Router()
@@ -12,7 +14,8 @@ const router = Router()
 router.get("/family", async (request: Request, response: Response, next: NextFunction) => {
     try {
         // Extracts all of the groups from the database
-        const family = await InfostealerFamily.find({});
+        const victimIds = await getUkVictimIds();
+        const family = await InfostealerFamily.find({ victimId: { $in: victimIds } });
 
         // Sends back the groups (an empty list is a valid result)
         return response.status(200).json({ family });
@@ -31,7 +34,11 @@ router.get("/family/:id", async (request: Request, response: Response, next: Nex
 
     try {
         // Finds the group based on the id
-        const family = await InfostealerFamily.findById(id);
+        const victimIds = await getUkVictimIds();
+        const family = await InfostealerFamily.findOne({
+            _id: id,
+            victimId: { $in: victimIds },
+        });
         if (!family) {
             return response.status(404).json({ errors: { id: ["Group not found"] } });
         }
@@ -58,6 +65,10 @@ router.post("/family", async (request: Request, response: Response, next: NextFu
         const snapshot = await InfostealerSnapshot.findById(snapshotId);
         if (!snapshot) {
             return response.status(404).json({ errors: { snapshotId: ["Snapshot not found"] } });
+        }
+        const victimExists = await Victim.exists({ sourceId: victimId, country: "GB" });
+        if (snapshot.victimId !== victimId || !victimExists) {
+            return response.status(404).json({ errors: { victimId: ["UK victim not found"] } });
         }
 
         // Creates a new infostealer family record
@@ -101,6 +112,10 @@ router.put("/family/:id", async (request: Request, response: Response, next: Nex
         const snapshot = await InfostealerSnapshot.findById(snapshotId);
         if (!snapshot) {
             return response.status(404).json({ errors: { snapshotId: ["Snapshot not found"] } });
+        }
+        const victimExists = await Victim.exists({ sourceId: victimId, country: "GB" });
+        if (snapshot.victimId !== victimId || !victimExists) {
+            return response.status(404).json({ errors: { victimId: ["UK victim not found"] } });
         }
 
         // Updates the group and returns the new version

@@ -8,7 +8,7 @@ const router = Router();
 
 router.get("/victims", async (_request: Request, response: Response, next: NextFunction) => {
   try {
-    const victims = await Victim.find({});
+    const victims = await Victim.find({ country: "GB" });
     return response.status(200).json({ victims });
   } catch (error) {
     return next(error);
@@ -22,7 +22,7 @@ router.get("/victims/:id", async (request: Request, response: Response, next: Ne
   }
 
   try {
-    const victim = await Victim.findById(id);
+    const victim = await Victim.findOne({ _id: id, country: "GB" });
     if (!victim) {
       return response.status(404).json({ errors: { id: ["Victim not found"] } });
     }

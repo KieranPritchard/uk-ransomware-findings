@@ -5,19 +5,17 @@ import Table, { Column } from "@/components/ui/Table";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { SnapshotRecord } from "@/lib/api/dashboard";
-import { useTheme } from "@/theme/ThemeProvider";
 import { SnapshotRow } from "@/types/HomePage";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 // Function to get groups
 async function getSnapshots(signal?: AbortSignal): Promise<SnapshotRecord[]> {
-    const r = await api.get<{ groups: SnapshotRecord[] }>("/snapshots", { signal });
-    return r.data.groups ?? [];
+    const r = await api.get<{ snapshots: SnapshotRecord[] }>("/snapshots", { signal });
+    return r.data.snapshots ?? [];
 }
 
 export default function Page() {
-    const { a } = useTheme();
     const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
 
     // Brings in the routing
@@ -74,7 +72,7 @@ export default function Page() {
                 <div>
                     <div className="flex items-center gap-2.5">
                         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                            Groups
+                            Infostealer Snapshots
                         </h1>
                     </div>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

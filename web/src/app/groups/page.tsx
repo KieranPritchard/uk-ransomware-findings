@@ -5,7 +5,6 @@ import Table, { Column } from "@/components/ui/Table";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { GroupRecord } from "@/lib/api/dashboard";
-import { useTheme } from "@/theme/ThemeProvider";
 import { GroupRow } from "@/types/HomePage";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -17,7 +16,6 @@ async function getGroups(signal?: AbortSignal): Promise<GroupRecord[]> {
 }
 
 export default function Page() {
-    const { a } = useTheme();
     const [groups, setGroups] = useState<GroupRow[]>([]);
 
     // Brings in the routing
@@ -53,7 +51,7 @@ export default function Page() {
             id: group._id,
             name: group.name,
             aliases: "",
-            activeVictims: 0,
+            activeVictims: group.victimCount ?? 0,
             lastSeen: group.updatedAt ?? group.createdAt ?? "Unknown",
             status: "Synced",
             })));

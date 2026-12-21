@@ -1,35 +1,44 @@
 import mongoose, {Schema} from "mongoose";
 
 export interface IVictim {
-    name: string
-    website: string
-    sector: string
-    groupId: number
-    discoveredAt: Date
-    attackDate: Date 
-    postUrl: string 
-    permalink: string 
-    pressUrl: string 
-    dataSize: number 
-    description: string
+    sourceId?: string;
+    name: string;
+    website?: string;
+    sector?: string;
+    groupId?: number;
+    group?: string;
+    country?: string;
+    discoveredAt?: Date;
+    attackDate?: Date;
+    postUrl?: string;
+    permalink?: string;
+    screenshot?: string;
+    pressUrl?: string;
+    press?: unknown;
+    dataSize?: number;
+    description?: string;
 }
 
-// Creates the schema
 const victimSchema = new Schema<IVictim>(
     {
-        name: { type: String, required: true, trim: true},
-        website: { type: String, required: true, trim: true},
-        sector: { type: String, required: true, trim: true},
-        groupId: { type: Number, required: true, trim: true},
-        discoveredAt: { type: Date, required: true, trim: true},
-        attackDate: { type: Date, required: true, trim: true},
-        postUrl: { type: String, required: true, trim: true},
-        permalink: { type: String, required: true, trim: true},
-        pressUrl: { type: String, required: true, trim: true},
-        dataSize: { type: Number, required: true, trim: true},
-        description: { type: String, required: true, trim: true},
+        sourceId: { type: String, trim: true, unique: true, sparse: true },
+        name: { type: String, required: true, trim: true },
+        website: { type: String, trim: true },
+        sector: { type: String, trim: true },
+        groupId: { type: Number },
+        group: { type: String, trim: true },
+        country: { type: String, trim: true },
+        discoveredAt: { type: Date },
+        attackDate: { type: Date },
+        postUrl: { type: String, trim: true },
+        permalink: { type: String, trim: true },
+        screenshot: { type: String, trim: true },
+        pressUrl: { type: String, trim: true },
+        press: { type: Schema.Types.Mixed },
+        dataSize: { type: Number, min: 0 },
+        description: { type: String, trim: true },
     },
-    {timestamps: false}
-)
+    { timestamps: false },
+);
 
 export const Victim = mongoose.model<IVictim>("Victim", victimSchema);

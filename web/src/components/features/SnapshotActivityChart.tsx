@@ -29,22 +29,19 @@ export default function SnapshotActivityChart({
     const buckets = useMemo<DayBucket[]>(() => {
         const now = new Date();
         const map = new Map<string, DayBucket>();
+        const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
         for (let offset = days - 1; offset >= 0; offset -= 1) {
-            const d = new Date(now);
-            d.setHours(0, 0, 0, 0);
-            d.setDate(d.getDate() - offset);
+            const d = new Date(todayUtc - offset * 24 * 60 * 60 * 1000);
             const key = d.toISOString().slice(0, 10);
-            const label = d.toLocaleDateString(undefined, { weekday: "short" });
+            const label = d.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
             map.set(key, { key, label, count: 0 });
         }
 
         for (const snap of snapshots) {
             const dt = getSnapshotDate(snap);
             if (!dt) continue;
-            const localDay = new Date(dt);
-            localDay.setHours(0, 0, 0, 0);
-            const key = localDay.toISOString().slice(0, 10);
+            const key = dt.toISOString().slice(0, 10);
             const bucket = map.get(key);
             if (bucket) bucket.count += 1;
         }
@@ -67,7 +64,9 @@ export default function SnapshotActivityChart({
         <div className="flex h-48 flex-col justify-between pt-2">
             <div className="flex h-36 items-end gap-2 sm:gap-3">
                 {buckets.map((b) => {
-                    const heightPct = Math.max(6, Math.round((b.count / maxCount) * 100));
+                    const heightPct = b.count === 0
+                        ? 0
+                        : Math.max(6, Math.round((b.count / maxCount) * 100));
                     return (
                         <div key={b.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                             <span className="text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300">

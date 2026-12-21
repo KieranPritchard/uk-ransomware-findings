@@ -22,12 +22,29 @@ export default function TopFamiliesChart({
     const items = useMemo<FamilyShare[]>(() => {
         if (families.length === 0) return [];
 
+        const latestSnapshotByVictim = new Map<string, { snapshotId: string; updatedAt: number }>();
+        for (const row of families) {
+            const victimId = row.victimId ?? row.snapshotId;
+            const parsedDate = row.sourceUpdatedAt ? Date.parse(row.sourceUpdatedAt) : Number.NEGATIVE_INFINITY;
+            const updatedAt = Number.isFinite(parsedDate) ? parsedDate : Number.NEGATIVE_INFINITY;
+            const current = latestSnapshotByVictim.get(victimId);
+            if (!current || updatedAt > current.updatedAt) {
+                latestSnapshotByVictim.set(victimId, { snapshotId: row.snapshotId, updatedAt });
+            }
+        }
+
         const totals = new Map<string, number>();
         let grandTotal = 0;
 
         for (const row of families) {
+            const victimId = row.victimId ?? row.snapshotId;
+            if (latestSnapshotByVictim.get(victimId)?.snapshotId !== row.snapshotId) continue;
+
             const name = row.family?.trim() || "Unknown";
-            const weight = typeof row.count === "number" && row.count > 0 ? row.count : 1;
+            const weight = typeof row.count === "number" && Number.isFinite(row.count) && row.count > 0
+                ? row.count
+                : 0;
+            if (weight === 0) continue;
             totals.set(name, (totals.get(name) ?? 0) + weight);
             grandTotal += weight;
         }

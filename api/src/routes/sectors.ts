@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { Sector } from "../models/Sector.js";
+import { Victim } from "../models/Victims.js";
 import { sectorSchema } from "../schema/sector.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 
@@ -8,7 +9,11 @@ const router = Router();
 
 router.get("/sectors", async (_request: Request, response: Response, next: NextFunction) => {
   try {
-    const sectors = await Sector.find({});
+    const sectorNames = await Victim.distinct("sector", {
+      country: "GB",
+      sector: { $type: "string" },
+    });
+    const sectors = await Sector.find({ name: { $in: sectorNames } });
     return response.status(200).json({ sectors });
   } catch (error) {
     return next(error);
@@ -23,7 +28,7 @@ router.get("/sectors/:id", async (request: Request, response: Response, next: Ne
 
   try {
     const sector = await Sector.findById(id);
-    if (!sector) {
+    if (!sector || !(await Victim.exists({ country: "GB", sector: sector.name }))) {
       return response.status(404).json({ errors: { id: ["Sector not found"] } });
     }
     return response.status(200).json({ sector });

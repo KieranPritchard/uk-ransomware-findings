@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { Group } from "../models/Group.js";
+import { Victim } from "../models/Victims.js";
 import { groupSchema } from "../schema/group.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 
@@ -11,10 +12,21 @@ const router = Router();
 router.get("/groups", async (request: Request, response: Response, next: NextFunction) => {
     try {
         // Extracts all of the groups from the database
-        const groups = await Group.find({});
+        const counts = await Victim.aggregate<{ _id: string; count: number }>([
+            { $match: { country: "GB", group: { $type: "string" } } },
+            { $group: { _id: "$group", count: { $sum: 1 } } },
+        ]);
+        const groupNames = counts.map(({ _id }) => _id);
+        const groups = await Group.find({ name: { $in: groupNames } });
+        const countByName = new Map(counts.map(({ _id, count }) => [_id, count]));
 
         // Sends back the groups (an empty list is a valid result)
-        return response.status(200).json({ groups });
+        return response.status(200).json({
+            groups: groups.map((group) => ({
+                ...group.toObject(),
+                victimCount: countByName.get(group.name) ?? 0,
+            })),
+        });
     } catch (error) {
         return next(error);
     }
@@ -31,7 +43,7 @@ router.get("/groups/:id", async (request: Request, response: Response, next: Nex
     try {
         // Finds the group based on the id
         const group = await Group.findById(id);
-        if (!group) {
+        if (!group || !(await Victim.exists({ country: "GB", group: group.name }))) {
             return response.status(404).json({ errors: { id: ["Group not found"] } });
         }
 

@@ -3,6 +3,7 @@ import cors from "cors";
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
+import { syncRansomwareLiveData } from "./lib/syncRansomwareLive.js";
 import authRoutes from "./routes/auth.js";
 import groupRoutes from "./routes/groups.js";
 import infostealerFamilyRoutes from "./routes/infostealerFamily.js";
@@ -51,6 +52,15 @@ app.use(errorHandler);
 // Connects to mongo db
 await mongoose.connect(process.env.MONGODB_URI);
 console.log("MongoDB connected");
+
+try {
+  const synced = await syncRansomwareLiveData();
+  console.log(
+    `UK ransomware.live sync complete: ${synced.victims} victims, ${synced.groups} groups, ${synced.sectors} sectors, ${synced.snapshots} snapshots, ${synced.familyRecords} family records; removed ${synced.deletedNonUk} non-UK victims, ${synced.deletedSnapshots} snapshots, ${synced.deletedFamilyRecords} family records, ${synced.deletedGroups} groups, ${synced.deletedSectors} sectors`,
+  );
+} catch (error) {
+  console.error("Ransomware.live startup sync failed; starting API with stored data", error);
+}
 
 // Starts the api
 app.listen(port, () => {

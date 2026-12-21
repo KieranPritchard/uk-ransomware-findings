@@ -1,8 +1,9 @@
-import axios from "axios";
+import { api } from "../api";
 
 export interface GroupRecord {
     _id: string;
     name: string;
+    victimCount?: number;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -31,6 +32,9 @@ export interface VictimRecord {
     _id: string;
     name?: string;
     organization?: string;
+    group?: string;
+    sector?: string;
+    country?: string;
     sectorId?: string;
     groupId?: string;
     discoveredAt?: string;
@@ -53,23 +57,19 @@ export interface DashboardPayload {
     victims: VictimRecord[];
 }
 
-export const api = axios.create({
-    baseURL: process.env.NEXT_PUBLIC_API_URL ?? "/api",
-    timeout: 10_000,
-    withCredentials: true,
-});
+const requestConfig = (signal?: AbortSignal) => ({ signal, timeout: 10_000 });
 
 export const dashboardApi = {
     getGroups: (signal?: AbortSignal) =>
-        api.get<{ groups: GroupRecord[] }>("/groups", { signal }).then((r) => r.data.groups ?? []),
+        api.get<{ groups: GroupRecord[] }>("/groups", requestConfig(signal)).then((r) => r.data.groups ?? []),
     getFamilies: (signal?: AbortSignal) =>
-        api.get<{ family: FamilyRecord[] }>("/family", { signal }).then((r) => r.data.family ?? []),
+        api.get<{ family: FamilyRecord[] }>("/family", requestConfig(signal)).then((r) => r.data.family ?? []),
     getSnapshots: (signal?: AbortSignal) =>
-        api.get<{ snapshots: SnapshotRecord[] }>("/snapshots", { signal }).then((r) => r.data.snapshots ?? []),
+        api.get<{ snapshots: SnapshotRecord[] }>("/snapshots", requestConfig(signal)).then((r) => r.data.snapshots ?? []),
     getSectors: (signal?: AbortSignal) =>
-        api.get<{ sectors: SectorRecord[] }>("/sectors", { signal }).then((r) => r.data.sectors ?? []),
+        api.get<{ sectors: SectorRecord[] }>("/sectors", requestConfig(signal)).then((r) => r.data.sectors ?? []),
     getVictims: (signal?: AbortSignal) =>
-        api.get<{ victims: VictimRecord[] }>("/victims", { signal }).then((r) => r.data.victims ?? []),
+        api.get<{ victims: VictimRecord[] }>("/victims", requestConfig(signal)).then((r) => r.data.victims ?? []),
 };
 
 /**

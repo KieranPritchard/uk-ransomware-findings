@@ -46,6 +46,13 @@ npm run dev
 The API runs at <http://localhost:4000>. Check it at
 <http://localhost:4000/api/health>.
 
+On startup, the API imports ransomware.live victims filtered to the United
+Kingdom (`GB`) and upserts victims, groups, and sectors into MongoDB. Re-running
+the import updates matching victims rather than creating duplicates. Configure
+`RANSOMWARE_LIVE_API_KEY` in `api/.env`; the API key is sent to ransomware.live
+in the `X-API-KEY` header. The API base URL can be configured with
+`RANSOMWARE_LIVE_API_URL`.
+
 For a production-style run:
 
 ```bash

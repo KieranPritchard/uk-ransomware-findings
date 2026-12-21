@@ -4,19 +4,17 @@ import Table, { Column } from "@/components/ui/Table";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { SectorRecord } from "@/lib/api/dashboard";
-import { useTheme } from "@/theme/ThemeProvider";
 import { SectorRow } from "@/types/HomePage";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 // Function to get groups
 async function getSectors(signal?: AbortSignal): Promise<SectorRecord[]> {
-    const r = await api.get<{ groups: SectorRecord[] }>("/sectors", { signal });
-    return r.data.groups ?? [];
+    const r = await api.get<{ sectors: SectorRecord[] }>("/sectors", { signal });
+    return r.data.sectors ?? [];
 }
 
 export default function Page() {
-    const { a } = useTheme();
     const [sectors, setSectors] = useState<SectorRow[]>([]);
 
     // Brings in the routing

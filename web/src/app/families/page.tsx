@@ -5,19 +5,17 @@ import Table, { Column } from "@/components/ui/Table";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { FamilyRecord } from "@/lib/api/dashboard";
-import { useTheme } from "@/theme/ThemeProvider";
 import { FamilyRow } from "@/types/HomePage";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 // Function to get groups
 async function getFamilies(signal?: AbortSignal): Promise<FamilyRecord[]> {
-    const r = await api.get<{ groups: FamilyRecord[] }>("/groups", { signal });
-    return r.data.groups ?? [];
+    const r = await api.get<{ family: FamilyRecord[] }>("/family", { signal });
+    return r.data.family ?? [];
 }
 
 export default function Page() {
-    const { a } = useTheme();
     const [families, setFamilies] = useState<FamilyRow[]>([]);
 
     // Brings in the routing
@@ -71,7 +69,7 @@ export default function Page() {
                 <div>
                     <div className="flex items-center gap-2.5">
                         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                            Groups
+                            Infostealer Families
                         </h1>
                     </div>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
