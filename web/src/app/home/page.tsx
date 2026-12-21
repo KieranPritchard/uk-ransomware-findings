@@ -8,6 +8,7 @@ import Tabs, { type TabItem } from "@/components/ui/Tabs";
 import Table, { type Column } from "@/components/ui/Table";
 import { useTheme } from "@/theme/ThemeProvider";
 import type { Tone } from "@/theme/tones";
+import { fetchDashboardFromEndpoints } from "@/lib/api/dashboard";
 
 interface DashboardSummary {
     groupsCount: number;
@@ -114,66 +115,65 @@ export default function HomePage(): React.JSX.Element {
         setVictims((s) => ({ ...s, loading: true, error: null }));
         setFamilies((s) => ({ ...s, loading: true, error: null }));
 
-        const [summaryRes, snapRes, grpRes, vicRes, famRes] = await Promise.allSettled([
-            dashboardApi.getSummary(signal),
-            dashboardApi.getSnapshots(signal),
-            dashboardApi.getGroups(signal),
-            dashboardApi.getVictims(signal),
-            dashboardApi.getFamilies(signal),
-        ]);
-
+        const { data, errors } = await fetchDashboardFromEndpoints(signal);
         if (signal?.aborted) return;
 
-        if (summaryRes.status === "fulfilled") setSummary(summaryRes.value);
+        setSummary({
+            groupsCount: data.summary.groupsCount,
+            groupsDelta: "0% vs 7d",
+            victimsCount: data.summary.victimsCount,
+            victimsDelta: "Pending feed",
+            familiesCount: data.summary.familiesCount,
+            familiesDelta: "Synced",
+            snapshotsCount: data.summary.snapshotsCount,
+            snapshotsDelta: "No alerts",
+        });
 
-        setSnapshots(
-            snapRes.status === "fulfilled"
-                ? { rows: snapRes.value, loading: false, error: null }
-                : {
-                      rows: [],
-                      loading: false,
-                      error: axios.isCancel(snapRes.reason)
-                          ? null
-                          : getAxiosErrorMessage(snapRes.reason, "Failed to load snapshots."),
-                  }
-        );
+        const toSection = <T,>(rows: T[], err: unknown, fallback: string): SectionState<T> => ({
+            rows,
+            loading: false,
+            error: err ? (axios.isCancel(err) ? null : getAxiosErrorMessage(err, fallback)) : null,
+        });
 
-        setGroups(
-            grpRes.status === "fulfilled"
-                ? { rows: grpRes.value, loading: false, error: null }
-                : {
-                      rows: [],
-                      loading: false,
-                      error: axios.isCancel(grpRes.reason)
-                          ? null
-                          : getAxiosErrorMessage(grpRes.reason, "Failed to load groups."),
-                  }
-        );
+        const snapshotRows: SnapshotRow[] = data.snapshots.map((snapshot) => ({
+            id: snapshot._id,
+            family: "Unknown",
+            source: "API",
+            credentials: 0,
+            capturedAt: snapshot.sourceUpdatedAt ?? snapshot.createdAt ?? "Unknown",
+            status: snapshot.sourceUpdatedAt ? "Indexed" : "Pending",
+        }));
+        const groupRows: GroupRow[] = data.groups.map((group) => ({
+            id: group._id,
+            name: group.name,
+            aliases: "",
+            activeVictims: 0,
+            lastSeen: group.updatedAt ?? group.createdAt ?? "Unknown",
+            status: "Synced",
+        }));
+        const victimRows: VictimRow[] = data.victims.map((victim) => ({
+            id: victim._id,
+            organization: victim.organization ?? victim.name ?? "Unknown",
+            sector: "Unknown",
+            group: "Unknown",
+            discoveredAt: victim.discoveredAt ?? "Unknown",
+            status: "Live",
+        }));
+        const familyRows: FamilyRow[] = data.families.map((family) => ({
+            id: family._id,
+            name: family.family,
+            snapshots: family.count ?? 0,
+            share: "—",
+            lastSeen: family.sourceUpdatedAt ?? "Unknown",
+            status: (family.count ?? 0) > 0 ? "Elevated" : "Stable",
+        }));
 
-        setVictims(
-            vicRes.status === "fulfilled"
-                ? { rows: vicRes.value, loading: false, error: null }
-                : {
-                      rows: [],
-                      loading: false,
-                      error: axios.isCancel(vicRes.reason)
-                          ? null
-                          : getAxiosErrorMessage(vicRes.reason, "Failed to load victims."),
-                  }
-        );
-
-        setFamilies(
-            famRes.status === "fulfilled"
-                ? { rows: famRes.value, loading: false, error: null }
-                : {
-                      rows: [],
-                      loading: false,
-                      error: axios.isCancel(famRes.reason)
-                          ? null
-                          : getAxiosErrorMessage(famRes.reason, "Failed to load families."),
-                  }
-        );
+        setSnapshots(toSection(snapshotRows, errors.snapshots, "Failed to load snapshots."));
+        setGroups(toSection(groupRows, errors.groups, "Failed to load groups."));
+        setVictims(toSection(victimRows, errors.victims, "Failed to load victims."));
+        setFamilies(toSection(familyRows, errors.families, "Failed to load families."));
     }, []);
+
 
     // Cancel in-flight axios requests on unmount
     useEffect(() => {
