@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import AuthProviders from "@/components/AuthProviders";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import "./globals.css";
+import { ToastProvider } from "@/components/ui/Toast";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,7 +28,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         <ThemeProvider accent="pink">
-          <AuthProviders>{children}</AuthProviders>
+          <AuthProviders>
+            <ToastProvider>
+              {children}
+            </ToastProvider>
+          </AuthProviders>
         </ThemeProvider>
       </body>
     </html>
