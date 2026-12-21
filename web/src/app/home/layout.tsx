@@ -12,9 +12,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }): 
   };
 
   return (
-    <div className="flex min-h-screen w-full">
-      <NavigationBar appName="Workspace" onLogout={handleLogout} />
-      <main className="min-w-0 flex-1 overflow-y-auto">{children}</main>
+    <div className="flex h-dvh w-full overflow-hidden">
+      <div className="shrink-0 overflow-y-auto">
+        <NavigationBar appName="Workspace" onLogout={handleLogout} />
+      </div>
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</main>
     </div>
   );
 }
