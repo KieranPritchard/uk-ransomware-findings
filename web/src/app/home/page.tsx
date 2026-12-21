@@ -12,6 +12,8 @@ import { fetchDashboardFromEndpoints } from "@/lib/api/dashboard";
 import { DashboardSummary, FamilyRow, GroupRow, SnapshotRow, VictimRow } from "@/types/HomePage";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import SnapshotActivityChart from "@/components/features/SnapshotActivityChart";
+import TopFamiliesChart from "@/components/features/TopFamiliesChart";
 
 // Per-tab request state so one failing endpoint does not block the rest
 interface SectionState<T> {
@@ -428,9 +430,19 @@ export default function HomePage(): React.JSX.Element {
                         <span className="text-xs text-slate-500 dark:text-slate-400">Rolling window</span>
                         <Badge tone="info">7D</Badge>
                     </div>
-                    <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                        Chart slot (trends over time)
-                    </div>
+                    {snapshots.loading ? (
+                        <TableStateBox message="Loading…" tone="info" />
+                    ) : snapshots.error ? (
+                        <TableStateBox message={snapshots.error} tone="warning" />
+                    ) : (
+                        <SnapshotActivityChart
+                            snapshots={snapshots.rows.map((snapshot) => ({
+                                _id: String(snapshot.id),
+                                sourceUpdatedAt: snapshot.capturedAt,
+                            }))}
+                            days={7}
+                        />
+                    )}
                 </Card>
 
                 <Card
@@ -441,11 +453,25 @@ export default function HomePage(): React.JSX.Element {
                         <span className="text-xs text-slate-500 dark:text-slate-400">Share</span>
                         <Badge tone="accent">Top 5</Badge>
                     </div>
-                    <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-400 dark:border-slate-800 dark:text-slate-500">
-                        Breakdown slot (distribution)
-                    </div>
+                    {families.loading ? (
+                        <TableStateBox message="Loading…" tone="info" />
+                    ) : families.error ? (
+                        <TableStateBox message={families.error} tone="warning" />
+                    ) : (
+                        <TopFamiliesChart
+                            families={families.rows.map((family) => ({
+                                _id: String(family.id),
+                                snapshotId: "",
+                                family: family.name,
+                                count: family.snapshots,
+                                sourceUpdatedAt: family.lastSeen === "Unknown" ? undefined : family.lastSeen,
+                            }))}
+                            limit={5}
+                        />
+                    )}
                 </Card>
             </section>
+
 
 
             {/* Tabbed records explorer */}
