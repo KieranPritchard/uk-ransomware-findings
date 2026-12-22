@@ -18,6 +18,7 @@
     "postcss": "^8.5.35",
     "react": "19.3.1",
     "react-chartjs-2": "^6.0.2",
+    "react-data-table-component": "^8.13.0",
     "react-dom": "19.3.1",
     "zod": "^4.6.7"
   },
