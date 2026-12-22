@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle, CircleX } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
+import Button from "../ui/Button";
 
 // Defines the types for the form values of the reset passwod form
 export interface ResetPasswordFormValues extends Record<string, unknown> {
@@ -89,13 +90,13 @@ export default function ResetPasswordForm({
             <FormField name="password" label="New password" type="password" autoComplete="new-password" required />
             <FormField name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" required />
 
-            <button
+            <Button
                 type="submit"
                 disabled={submitting || resetComplete}
-                className={`w-full rounded-lg px-4 py-2.5 font-medium shadow-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${a.fill} ${a.fillHover} ${a.outline}`}
+                fullWidth={true}
             >
                 {submitting ? "Resetting…" : "Reset password"}
-            </button>
+            </Button>
 
             <p className="text-center text-sm text-slate-600 dark:text-slate-400">
                 Remembered your password?{" "}
