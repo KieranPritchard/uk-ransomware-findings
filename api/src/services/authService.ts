@@ -7,6 +7,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { AuthToken } from "../models/AuthToken.js";
+import { loginSchema } from "../schema/login.schema.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -50,27 +51,57 @@ class AuthService {
             // Checks if the user exists
             const existingUser = await User.exists({ email });
             if (existingUser) {
-              return response.status(422).json({ errors: { email: ["That email is already registered"] } });
+                return response.status(422).json({ errors: { email: ["That email is already registered"] } });
             }
         
             // Creates a new user
             const user = await User.create({
-              name,
-              email,
-              password: await bcrypt.hash(password, 12),
+                name,
+                email,
+                password: await bcrypt.hash(password, 12),
             });
         
             // Returns the response
             return response.status(201).json({ user: publicUser(user), token: await createToken(user) });
-          } catch (error) {
+        } catch (error) {
             // Handles the error
             if (error instanceof mongoose.Error && error.name === "ValidationError") {
-              return response.status(422).json({ errors: { form: ["Registration details are invalid"] } });
+                return response.status(422).json({ errors: { form: ["Registration details are invalid"] } });
             }
             if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-              return response.status(422).json({ errors: { email: ["That email is already registered"] } });
+                return response.status(422).json({ errors: { email: ["That email is already registered"] } });
             }
             return next(error);
-          }
+        }
+    }
+
+    async login(request: Request, response: Response, next: NextFunction){
+        // Validates the data
+        const result = loginSchema.safeParse(request.body ?? {});
+        if (!result.success) {
+            return response.status(422).json({
+                errors: { email: ["These credentials do not match our records."] },
+            });
+        }
+
+        // Extracts the email and password from the request data
+        const { email, password } = result.data;
+
+        try {
+            // Gets the user based on the email
+            const user = await User.findOne({ email }).select("+password");
+
+            // Checks if the credentials are correct
+            if (!user || !(await bcrypt.compare(password, user.password))) {
+                return response.status(422).json({
+                    errors: { email: ["These credentials do not match our records."] },
+                });
+            }
+
+            // Returns the response
+            return response.json({ user: publicUser(user), token: await createToken(user) });
+        } catch (error) {
+            return next(error);
+        }
     }
 }
