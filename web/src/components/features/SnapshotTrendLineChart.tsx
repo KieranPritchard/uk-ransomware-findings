@@ -15,9 +15,12 @@ export default function SnapshotTrendLineChart({
     snapshots: SnapshotPoint[];
     days?: number;
 }): React.JSX.Element {
+    // Stores the accent and the surface from the theme hook
     const { accent, surface } = useTheme();
 
+    // Builds the data
     const { data, daily, latestTotal, periodGain } = useMemo(() => {
+        // Builds the base data needed for the program
         const safeDays = Math.max(2, Math.floor(days));
         const now = new Date();
         const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
@@ -25,6 +28,7 @@ export default function SnapshotTrendLineChart({
         const labels: string[] = [];
         const counts = new Map<string, number>();
 
+        // Builds the labels for the chart
         for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
             const d = new Date(todayUtc - offset * 24 * 60 * 60 * 1000);
             const key = d.toISOString().slice(0, 10);
@@ -33,6 +37,7 @@ export default function SnapshotTrendLineChart({
             counts.set(key, 0);
         }
 
+        // Adds the data to the snapshots
         for (const snap of snapshots) {
             if (!snap.capturedAt) continue;
             const dt = new Date(snap.capturedAt);
@@ -41,6 +46,7 @@ export default function SnapshotTrendLineChart({
             if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
         }
 
+        // Builds the data points for the charts
         const dailyCounts = keys.map((k) => counts.get(k) ?? 0);
         let running = 0;
         const points: ChartDatum[] = keys.map((key, i) => {

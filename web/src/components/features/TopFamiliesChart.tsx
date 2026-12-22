@@ -12,13 +12,17 @@ export default function TopFamiliesChart({
     families: FamilyRecord[];
     limit?: number;
 }): React.JSX.Element {
+    // Stores the accent and the surfaces from the useTheme hook
     const { accent, surface } = useTheme();
 
+    // Builds the data up from the families
     const { data, grandTotal, topTotal, leaderPct } = useMemo(() => {
+        // Checks if any families are provided
         if (families.length === 0) {
             return { data: [] as ChartDatum[], grandTotal: 0, topTotal: 0, leaderPct: 0 };
         }
 
+        // Builds by a map of the victims grouped by snapshots
         const latestSnapshotByVictim = new Map<string, { snapshotId: string; updatedAt: number }>();
         for (const row of families) {
             const victimId = row.victimId ?? row.snapshotId;
@@ -30,9 +34,11 @@ export default function TopFamiliesChart({
             }
         }
 
+        // Builds the totals
         const totals = new Map<string, number>();
         let allTotal = 0;
 
+        // Adds up the families to the map and the total
         for (const row of families) {
             const victimId = row.victimId ?? row.snapshotId;
             if (latestSnapshotByVictim.get(victimId)?.snapshotId !== row.snapshotId) continue;
@@ -47,10 +53,14 @@ export default function TopFamiliesChart({
             allTotal += weight;
         }
 
+        // Ranks the entries
         const ranked = Array.from(totals.entries())
             .sort(([, aCount], [, bCount]) => bCount - aCount)
             .slice(0, limit)
-            .map(([label, value]) => ({ label, value }));
+            .map(([name, value], index) => ({
+                label: `${index + 1}. ${name}`,
+                value,
+            }));
 
         return {
             data: ranked,

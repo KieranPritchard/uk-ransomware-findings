@@ -15,7 +15,7 @@ import { Bar } from "react-chartjs-2";
 import { EmptyState } from "./EmptyState";
 import { hexToRgba, resolveChartTheme } from "./tokens";
 import { useIsDarkMode } from "./useIsDarkMode";
-import { ChartDatum, ChartSummary, ChartThemeInput } from "@/types/ChartTypes";
+import type { ChartDatum, ChartSummary, ChartThemeInput } from "@/types/ChartTypes";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
@@ -26,6 +26,7 @@ export interface BarChartProps {
     emptyMessage?: string;
     summary?: ChartSummary;
     theme?: ChartThemeInput;
+    valueAxisMin?: number;
     heightClass?: string;
     maxBarThickness?: number;
     barThickness?: number;
@@ -37,6 +38,7 @@ export function BarChart({
     orientation = "vertical",
     datasetLabel = "Value",
     emptyMessage = "No data available.",
+    valueAxisMin,
     summary,
     theme,
     heightClass = "h-48",
@@ -53,9 +55,11 @@ export function BarChart({
     }
 
     const isHorizontal = orientation === "horizontal";
+    const xMin = isHorizontal ? valueAxisMin : undefined;
+    const yMin = !isHorizontal ? valueAxisMin : undefined;
 
     const chartData: ChartData<"bar"> = {
-        labels: data.map((d) => d.label),
+        labels: data.map((d, i) => (d.label ? String(d.label) : `#${i + 1}`)),
         datasets: [
             {
                 label: datasetLabel,
@@ -124,32 +128,57 @@ export function BarChart({
             },
         },
         scales: {
-            x: {
-                beginAtZero: true,
-                grid: { display: isHorizontal, color: palette.grid, tickLength: 0 },
-                border: { display: !isHorizontal, color: palette.grid },
-                ticks: {
-                    maxTicksLimit: 5,
-                    precision: isHorizontal ? undefined : 0,
-                    color: palette.tick,
-                    padding: 8,
-                    font: { family: fontFamily, size: 11, weight: 500 },
-                    callback: (value) => Number(value).toLocaleString(),
-                },
-            },
-            y: {
-                beginAtZero: isHorizontal,
-                grid: { display: !isHorizontal, color: palette.grid, tickLength: 0 },
-                border: { display: isHorizontal, color: palette.grid },
-                ticks: {
-                    maxTicksLimit: isHorizontal ? undefined : 5,
-                    precision: isHorizontal ? undefined : 0,
-                    color: isHorizontal ? palette.label : palette.tick,
-                    padding: 8,
-                    font: { family: fontFamily, size: isHorizontal ? 12 : 11, weight: 500 },
-                    callback: isHorizontal ? undefined : (value) => Number(value).toLocaleString(),
-                },
-            },
+            x: isHorizontal
+                ? {
+                      type: "linear",
+                      beginAtZero: xMin === undefined,
+                      min: xMin,
+                      grid: { display: true, color: palette.grid, tickLength: 0 },
+                      border: { display: false, color: palette.grid },
+                      ticks: {
+                          maxTicksLimit: 5,
+                          color: palette.tick,
+                          padding: 8,
+                          font: { family: fontFamily, size: 11, weight: 500 },
+                          callback: (value) => Number(value).toLocaleString(),
+                      },
+                  }
+                : {
+                      type: "category",
+                      grid: { display: false, color: palette.grid, tickLength: 0 },
+                      border: { display: true, color: palette.grid },
+                      ticks: {
+                          color: palette.tick,
+                          padding: 8,
+                          font: { family: fontFamily, size: 11, weight: 500 },
+                      },
+                  },
+            y: isHorizontal
+                ? {
+                      type: "category",
+                      grid: { display: false, color: palette.grid, tickLength: 0 },
+                      border: { display: true, color: palette.grid },
+                      ticks: {
+                          color: palette.label,
+                          padding: 8,
+                          font: { family: fontFamily, size: 12, weight: 500 },
+                      },
+                  }
+                : {
+                      type: "linear",
+                      beginAtZero: yMin === undefined,
+                      min: yMin,
+                      grid: { display: true, color: palette.grid, tickLength: 0 },
+                      border: { display: false, color: palette.grid },
+                      ticks: {
+                          maxTicksLimit: 5,
+                          precision: 0,
+                          color: palette.tick,
+                          padding: 8,
+                          font: { family: fontFamily, size: 11, weight: 500 },
+                          callback: (value) => Number(value).toLocaleString(),
+                      },
+                  },
         },
     };
 

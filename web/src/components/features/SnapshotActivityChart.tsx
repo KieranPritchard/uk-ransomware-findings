@@ -7,9 +7,13 @@ import { BarChart, type BarChartProps } from "../charts/BarChart";
 import { ChartDatum } from "../charts";
 export { BarChart, type BarChartProps };
 
+// Function to get the raw snapshot data
 function getSnapshotDate(row: SnapshotRecord): Date | null {
+    // Gets the raw data from the snapshot data
     const raw = row.sourceUpdatedAt ?? row.createdAt;
     if (!raw) return null;
+
+    // Parses the date
     const parsed = new Date(raw);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -21,14 +25,17 @@ export default function SnapshotActivityChart({
     snapshots: SnapshotRecord[];
     days?: number;
 }): React.JSX.Element {
+    // Stores the accent and the surface from the theme hook
     const { accent, surface } = useTheme();
 
+    // Builds the data
     const { data, total, peak } = useMemo(() => {
-        const safeDays = Math.max(1, Math.floor(days));
-        const now = new Date();
-        const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-        const buckets = new Map<string, ChartDatum>();
+        const safeDays = Math.max(1, Math.floor(days)); // Calculates the safe days to use
+        const now = new Date(); // Gets the current date
+        const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()); // Gets todays date
+        const buckets = new Map<string, ChartDatum>(); // Maps out the data
 
+        // Builds hte offset of the data to correctly label and build the data
         for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
             const d = new Date(todayUtc - offset * 24 * 60 * 60 * 1000);
             const key = d.toISOString().slice(0, 10);
@@ -40,6 +47,7 @@ export default function SnapshotActivityChart({
             });
         }
 
+        // Adds the snapshots to the buckets
         for (const snap of snapshots) {
             const dt = getSnapshotDate(snap);
             if (!dt) continue;
@@ -47,6 +55,7 @@ export default function SnapshotActivityChart({
             if (bucket) bucket.value += 1;
         }
 
+        // Stores the items from the values in the buckets
         const items = Array.from(buckets.values());
         return {
             data: items,
