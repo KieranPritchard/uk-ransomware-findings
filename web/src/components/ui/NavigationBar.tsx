@@ -16,14 +16,23 @@ import {
     User,
     Users,
     Camera,
+    Sun,
+    Moon,
+    Monitor,
 } from 'lucide-react';
-import { useTheme } from '@/theme/ThemeProvider';
+import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 
 export interface NavItem {
     path: string;
     label: string;
     icon: LucideIcon;
 }
+
+const THEME_OPTIONS: { value: ThemeMode; label: string; icon: LucideIcon }[] = [
+    { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'system', label: 'System', icon: Monitor },
+];
 
 const defaultNavItems: NavItem[] = [
     { path: '/home', label: 'Home', icon: Home },
@@ -74,7 +83,7 @@ export default function NavigationBar({
     onLogout,
 }: NavigationBarProps): React.JSX.Element {
     const pathname = usePathname() ?? '';
-    const { a, s } = useTheme();
+    const { a, s, themeMode, setThemeMode } = useTheme();
     const [isCollapsed, setIsCollapsed] = useState<boolean>(defaultCollapsed);
     const toggleSidebar = (): void => setIsCollapsed((prev) => !prev);
 
@@ -84,6 +93,8 @@ export default function NavigationBar({
     const railClasses =
         s?.rail ?? 'bg-white border-slate-200 dark:bg-slate-950 dark:border-slate-800';
     const dividerClass = s?.cardHeaderBorder ?? 'border-slate-200 dark:border-slate-800';
+    const switcherTrack =
+        s?.footer ?? 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-white/[0.02]';
     const textPrimary = s?.textPrimary ?? 'text-slate-900 dark:text-white';
     const textSecondary = s?.textSecondary ?? 'text-slate-500 dark:text-slate-400';
     const navIdle = s?.navIdle ?? 'text-slate-500 dark:text-slate-400';
@@ -194,22 +205,63 @@ export default function NavigationBar({
                     </nav>
                 </div>
 
-                {onLogout && (
-                    <div className={`border-t pt-3 ${dividerClass}`}>
-                        <motion.button
-                            type="button"
-                            onClick={onLogout}
-                            whileTap={{ scale: 0.97 }}
-                            title={isCollapsed ? 'Log out' : undefined}
-                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-red-500/10 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:hover:text-red-400 ${navIdle}`}
-                        >
-                            <LogOut size={20} className="shrink-0" />
-                            <AnimatePresence initial={false}>
-                                {!isCollapsed && <FadeLabel id="logout">Log out</FadeLabel>}
-                            </AnimatePresence>
-                        </motion.button>
+                {/* Footer: Icon theme switcher (border below) + optional logout */}
+                <div className="space-y-3">
+                    <div
+                        role="radiogroup"
+                        aria-label="Theme"
+                        className={`grid w-full gap-1 rounded-xl border p-1 ${switcherTrack} ${
+                            isCollapsed ? 'grid-cols-1' : 'grid-cols-3'
+                        }`}
+                    >
+                        {THEME_OPTIONS.map((opt) => {
+                            const Icon = opt.icon;
+                            const isSelected = themeMode === opt.value;
+
+                            return (
+                                <motion.button
+                                    key={opt.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    aria-label={opt.label}
+                                    title={opt.label}
+                                    whileTap={{ scale: 0.94 }}
+                                    onClick={() => setThemeMode(opt.value)}
+                                    className={`relative flex cursor-pointer items-center justify-center rounded-lg py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${a.outline} ${
+                                        isSelected ? a.softText : `${navIdle} ${navHover}`
+                                    }`}
+                                >
+                                    {isSelected && (
+                                        <motion.span
+                                            layoutId="theme-segmented-pill"
+                                            transition={spring}
+                                            className={`absolute inset-0 rounded-lg ${a.soft}`}
+                                        />
+                                    )}
+                                    <Icon size={17} className="relative shrink-0" />
+                                </motion.button>
+                            );
+                        })}
                     </div>
-                )}
+
+                    {onLogout && (
+                        <div className={`border-t pt-3 ${dividerClass}`}>
+                            <motion.button
+                                type="button"
+                                onClick={onLogout}
+                                whileTap={{ scale: 0.97 }}
+                                title={isCollapsed ? 'Log out' : undefined}
+                                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-red-500/10 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 dark:hover:text-red-400 ${navIdle}`}
+                            >
+                                <LogOut size={20} className="shrink-0" />
+                                <AnimatePresence initial={false}>
+                                    {!isCollapsed && <FadeLabel id="logout">Log out</FadeLabel>}
+                                </AnimatePresence>
+                            </motion.button>
+                        </div>
+                    )}
+                </div>
             </motion.aside>
         </MotionConfig>
     );

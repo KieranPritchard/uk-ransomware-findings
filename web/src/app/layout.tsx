@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import AuthProviders from "@/components/AuthProviders";
-import { ThemeProvider } from "@/theme/ThemeProvider";
+import { ThemeProvider, ThemeScript } from "@/theme/ThemeProvider";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
 
@@ -24,9 +24,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <head>
+        <ThemeScript />
+      </head>
+      <body className="min-h-full flex flex-col bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
         <ThemeProvider accent="pink" surface="gray">
           <AuthProviders>
             <ToastProvider>
@@ -40,4 +44,3 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
-
