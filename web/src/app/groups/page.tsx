@@ -1,6 +1,7 @@
 "use client"
 
 import Badge from "@/components/ui/Badge";
+import CustomDataTable from "@/components/ui/CustomDataTable";
 import Table, { Column } from "@/components/ui/Table";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -78,7 +79,7 @@ export default function Page() {
 
             {/* Displays the table */}
             <section aria-label="Group data">
-                <Table
+                <CustomDataTable
                     columns={groupColumns}
                     rows={groups}
                     getRowKey={(group) => group.id}
