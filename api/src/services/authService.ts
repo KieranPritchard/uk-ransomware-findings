@@ -104,4 +104,18 @@ class AuthService {
             return next(error);
         }
     }
+
+    // Handles getting the users data
+    async me(request: Request, response: Response, next: NextFunction) {
+        try {
+            const user = await User.findById(request.userId);
+            if (!user) return response.status(401).json({ message: "Unauthenticated" });
+            return response.json(publicUser(user));
+        } catch (error) {
+            if (error instanceof mongoose.Error.CastError) {
+                return response.status(401).json({ message: "Unauthenticated" });
+            }
+            return next(error);
+        }
+    }
 }
