@@ -7,109 +7,169 @@ import { getDataTableTheme } from '@/theme/dataTableTheme';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useIsDarkMode } from '@/components/charts/useIsDarkMode';
 
+// Primitive types supported by the default sorting helper
 type SortablePrimitive = string | number | boolean;
+// Primitive types supported by CSV and JSON exports
 type ExportPrimitive = string | number | boolean | null | undefined;
+// Primitive types supported when seeding inline edit controls
 type EditablePrimitive = string | number | boolean | null | undefined;
 
+/**
+ * Option shape for dropdown-based column filters and inline select editors.
+ */
 export interface ColumnFilterOption {
+    /** Display text shown to the user */
     label: string;
+    /** Underlying string value compared against row data */
     value: string;
 }
 
+/**
+ * Configuration for a single table column.
+ * Supports custom rendering, type-aware sorting, global/column filtering,
+ * CSV/JSON exporting, and inline row editing.
+ */
 export interface Column<T> {
+    /** Property name on the row object (also used as the column id) */
     key: string;
+    /** Column header label displayed in the table head and exports */
     header: string;
-    /** Custom cell. Defaults to row[key] */
+    /** Custom cell renderer. Defaults to displaying row[key] */
     render?: (row: T) => React.ReactNode;
+    /** Horizontal text alignment for the column */
     align?: 'left' | 'center' | 'right';
+
     /** Enable column sorting (defaults to true) */
     sortable?: boolean;
     /** Raw value used for sorting (e.g. numeric amount or timestamp instead of formatted text) */
     sortValue?: (row: T) => SortablePrimitive | Date | null | undefined;
+
     /** Include this column in global search (defaults to true) */
     searchable?: boolean;
     /** Enable a per-column filter control above the table */
     filterable?: boolean;
+    /** Input type rendered for this column's filter control (defaults to 'text') */
     filterType?: 'text' | 'select' | 'number';
+    /** Placeholder text (or default empty option label for 'select') */
     filterPlaceholder?: string;
+    /** Options required when filterType is 'select' */
     filterOptions?: ColumnFilterOption[];
-    /** Custom text/value used for searching & filtering this column */
+    /** Custom text/value extractor used for both global search and column filtering */
     filterValue?: (row: T) => string | number | null | undefined;
-    /** Include this column in exports (defaults to true) */
+
+    /** Include this column in CSV/JSON exports (defaults to true) */
     exportable?: boolean;
-    /** Clean value used for CSV/JSON export instead of rendered JSX */
+    /** Clean value extractor used for CSV/JSON export instead of rendered JSX */
     exportValue?: (row: T) => ExportPrimitive | Date;
-    /** Allow inline editing for this column */
+
+    /** Allow inline editing for this column when onRowSave is provided */
     editable?: boolean;
+    /** Input type rendered when editing this cell (defaults to 'text') */
     editType?: 'text' | 'number' | 'select';
+    /** Options required when editType is 'select' */
     editOptions?: ColumnFilterOption[];
+    /** Placeholder text shown in text/number edit inputs */
     editPlaceholder?: string;
     /** Raw value used to seed the edit control (defaults to row[key]) */
     editValue?: (row: T) => EditablePrimitive;
-    /** Return an error message to block saving, or null/undefined if valid */
+    /** Return an error message string to block saving, or null/undefined if valid */
     validateEdit?: (value: string, row: T) => string | null | undefined;
 }
 
+/**
+ * Props for the CustomDataTable component.
+ */
 interface TableProps<T> {
+    /** Column definitions describing headers, rendering, and behaviors */
     columns: Column<T>[];
+    /** Data rows to display in the table */
     rows: T[];
+    /** Returns a unique, stable key for each row */
     getRowKey: (row: T) => string | number;
+    /** Accessible label describing the table */
     caption?: string;
-    /** Shown instead of the body when there are no rows */
+    /** Fallback content shown when rows is empty (before filtering) */
     empty?: React.ReactNode;
+    /** Additional CSS classes applied to the outer wrapper */
     className?: string;
 
-    /** Show the search bar above the table (defaults to true) */
+    /** Show the global search bar above the table (defaults to true) */
     searchable?: boolean;
+    /** Placeholder text for the global search input */
     searchPlaceholder?: string;
-    /** Controlled search query; omit for internal state */
+    /** Controlled search query; omit to let the table manage its own state */
     searchQuery?: string;
+    /** Change handler used alongside controlled searchQuery */
     onSearchQueryChange?: (query: string) => void;
-    /** Custom predicate overriding default filtering */
+    /** Custom predicate that overrides the default global + column filtering logic */
     filterRow?: (
         row: T,
         normalizedQuery: string,
         columnFilters: Record<string, string>
     ) => boolean;
 
-    /** Alignment of the filter/search bar above the table */
+    /** Horizontal alignment of the filter/search controls inside the toolbar */
     filterBarAlign?: 'left' | 'center' | 'right';
 
-    /** Enable pagination (defaults to true) */
+    /** Enable table pagination (defaults to true) */
     pagination?: boolean;
+    /** Default number of rows shown per page (defaults to 10) */
     paginationPerPage?: number;
+    /** Selectable page sizes in the pagination dropdown */
     paginationRowsPerPageOptions?: number[];
+    /** Initial 1-based page index */
     paginationDefaultPage?: number;
+    /** When true, skips client-side filtering and delegates paging to the server */
     paginationServer?: boolean;
+    /** Total row count required when paginationServer is true */
     paginationTotalRows?: number;
+    /** Callback fired when the active page changes */
     onChangePage?: (page: number, totalRows: number) => void;
+    /** Callback fired when the rows-per-page selection changes */
     onChangeRowsPerPage?: (currentRowsPerPage: number, currentPage: number) => void;
+    /** Automatically reset back to page 1 when filters/search change (defaults to true) */
     resetPaginationOnFilter?: boolean;
 
-    /** Export toolbar controls */
+    /** Show export buttons in the toolbar (defaults to true) */
     exportable?: boolean;
+    /** Export formats to expose as buttons (defaults to ['csv', 'json']) */
     exportFormats?: ('csv' | 'json')[];
+    /** Base filename (without extension) for downloaded exports */
     exportFilename?: string;
+    /** Export either the currently filtered rows or all rows (defaults to 'filtered') */
     exportScope?: 'filtered' | 'all';
+    /** Include header names as the first row in CSV exports (defaults to true) */
     exportHeaders?: boolean;
 
-    /** Inline editing callbacks */
+    /**
+     * Persist handler for inline edits.
+     * Both this prop and at least one `editable: true` column are required
+     * to render the inline Edit/Save/Cancel actions column.
+     */
     onRowSave?: (
         rowKey: string,
         changes: Partial<T>,
         updatedRow: T,
         originalRow: T
     ) => Promise<void> | void;
+    /** Optional callback fired when the user cancels editing a row */
     onRowCancel?: (row: T) => void;
+    /** Header text for the auto-generated inline actions column */
     editActionHeader?: string;
 
-    /** Initial sort column key */
+    /** Initial column id to sort by */
     defaultSortFieldId?: string;
+    /** Initial sort direction (defaults to true for ascending) */
     defaultSortAsc?: boolean;
 }
 
+// Internal row shape augmented with a stringified key for react-data-table-component
 type KeyedRow<T> = T & { __rowKey: string };
 
+/**
+ * Normalizes raw cell values so sorting compares dates numerically,
+ * strings case-insensitively, and null/undefined consistently.
+ */
 function normalizeSortValue(
     value: SortablePrimitive | Date | null | undefined
 ): SortablePrimitive {
@@ -119,6 +179,10 @@ function normalizeSortValue(
     return value;
 }
 
+/**
+ * Type-aware comparator passed to react-data-table-component.
+ * Always pushes empty/null values to the bottom in ascending order.
+ */
 function defaultSort<T>(
     col: Column<T>,
     rowA: KeyedRow<T>,
@@ -140,6 +204,10 @@ function defaultSort<T>(
     return a > b ? 1 : -1;
 }
 
+/**
+ * Extracts the value used when evaluating global search or column filters.
+ * Converts Date instances to ISO strings so substring matching works reliably.
+ */
 function getColumnFilterRaw<T>(col: Column<T>, row: T): string | number | null | undefined {
     if (col.filterValue) return col.filterValue(row);
     const val = (row as Record<string, unknown>)[col.key];
@@ -147,11 +215,17 @@ function getColumnFilterRaw<T>(col: Column<T>, row: T): string | number | null |
     return val as string | number | null | undefined;
 }
 
+/**
+ * Extracts the raw value to serialize during CSV/JSON exports.
+ */
 function getColumnExportRaw<T>(col: Column<T>, row: T): ExportPrimitive | Date {
     if (col.exportValue) return col.exportValue(row);
     return (row as Record<string, unknown>)[col.key] as ExportPrimitive | Date;
 }
 
+/**
+ * Extracts the initial string value used to populate an inline edit input/select.
+ */
 function getColumnEditRaw<T>(col: Column<T>, row: T): string {
     const raw = col.editValue
         ? col.editValue(row)
@@ -159,6 +233,10 @@ function getColumnEditRaw<T>(col: Column<T>, row: T): string {
     return raw == null ? '' : String(raw);
 }
 
+/**
+ * Converts a string draft value from an HTML input back into the appropriate
+ * runtime type based on the column's editType and the original cell value.
+ */
 function coerceEditedValue(
     colKey: string,
     rawDraft: string,
@@ -177,10 +255,17 @@ function coerceEditedValue(
         const parsed = Number(rawDraft);
         return Number.isNaN(parsed) ? rawDraft : parsed;
     }
+    // Retained in signature for future per-column coercion hooks
     void colKey;
     return rawDraft;
 }
 
+/**
+ * Formats a single CSV cell:
+ * - Converts Date values to ISO strings
+ * - Neutralizes spreadsheet formula injection (leading =, +, -, @)
+ * - Escapes quotes, commas, and newlines per RFC 4180
+ */
 function escapeCsvCell(value: ExportPrimitive | Date): string {
     if (value == null) return '';
     const raw = value instanceof Date ? value.toISOString() : String(value);
@@ -191,6 +276,9 @@ function escapeCsvCell(value: ExportPrimitive | Date): string {
     return safe;
 }
 
+/**
+ * Triggers a browser file download from an in-memory string using a temporary Blob URL.
+ */
 function downloadBlob(content: string, mimeType: string, filename: string): void {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -203,6 +291,14 @@ function downloadBlob(content: string, mimeType: string, filename: string): void
     URL.revokeObjectURL(url);
 }
 
+/**
+ * Reusable, theme-aware data table wrapping `react-data-table-component` with:
+ * - Type-aware sorting
+ * - Global search + per-column filters
+ * - Client or server pagination with automatic page reset on filter change
+ * - Safe CSV / JSON exporting
+ * - Draft-based inline row editing with validation
+ */
 export default function CustomDataTable<T>({
     columns,
     rows,
@@ -236,19 +332,25 @@ export default function CustomDataTable<T>({
     defaultSortFieldId,
     defaultSortAsc = true,
 }: TableProps<T>): React.JSX.Element {
+    // Pull theme tokens and dark-mode flag to style the underlying DataTable consistently
     const { s, surface } = useTheme();
     const isDark = useIsDarkMode();
 
+    // Filtering state (supports controlled searchQuery or internal state)
     const [internalQuery, setInternalQuery] = useState('');
     const [columnFilters, setColumnFilters] = useState<Record<string, string>>({});
+
+    // Track filter signature and toggle flag to reset pagination back to page 1
     const [prevFilterSignature, setPrevFilterSignature] = useState('');
     const [resetPaginationToggle, setResetPaginationToggle] = useState(false);
 
+    // Inline editing state: only one row can be edited at a time
     const [editingRowKey, setEditingRowKey] = useState<string | null>(null);
     const [draftValues, setDraftValues] = useState<Record<string, string>>({});
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [savingRowKey, setSavingRowKey] = useState<string | null>(null);
 
+    // Resolve controlled vs. uncontrolled search query
     const query = searchQuery ?? internalQuery;
     const setQuery = useCallback(
         (next: string) => {
@@ -261,16 +363,19 @@ export default function CustomDataTable<T>({
         [onSearchQueryChange]
     );
 
+    // Attach a stable string key to every row for react-data-table-component
     const keyedRows: KeyedRow<T>[] = useMemo(
         () => rows.map((row) => ({ ...row, __rowKey: String(getRowKey(row)) })),
         [rows, getRowKey]
     );
 
+    // Partition columns by feature capability
     const editableColumns = useMemo(
         () => columns.filter((c) => c.editable),
         [columns]
     );
 
+    // Inline editing UI is only active when both a save handler and editable columns exist
     const hasInlineEditing = Boolean(onRowSave) && editableColumns.length > 0;
 
     const searchableColumns = useMemo(
@@ -288,6 +393,7 @@ export default function CustomDataTable<T>({
         [columns]
     );
 
+    // Serialized snapshot of all active filters to detect changes without a useEffect
     const activeFilterSignature = useMemo(
         () =>
             JSON.stringify({
@@ -298,6 +404,7 @@ export default function CustomDataTable<T>({
     );
 
     // Adjust pagination reset during render instead of calling setState inside useEffect
+    // (avoids cascading renders and satisfies react-hooks/set-state-in-effect)
     if (
         resetPaginationOnFilter &&
         pagination &&
@@ -308,6 +415,7 @@ export default function CustomDataTable<T>({
         setResetPaginationToggle((prev) => !prev);
     }
 
+    // Apply global search and per-column filters (skipped during server-side pagination)
     const filteredRows = useMemo(() => {
         if (paginationServer) return keyedRows;
 
@@ -316,13 +424,16 @@ export default function CustomDataTable<T>({
             ([, v]) => v.trim() !== ''
         );
 
+        // Short-circuit when no filters are active
         if (!q && activeColEntries.length === 0) return keyedRows;
 
+        // Delegate to caller-provided predicate if supplied
         if (filterRow) {
             return keyedRows.filter((row) => filterRow(row, q, columnFilters));
         }
 
         return keyedRows.filter((row) => {
+            // 1. Global search: must match at least one searchable column
             if (q) {
                 const matchesGlobal = searchableColumns.some((col) => {
                     const raw = getColumnFilterRaw(col, row);
@@ -332,6 +443,7 @@ export default function CustomDataTable<T>({
                 if (!matchesGlobal) return false;
             }
 
+            // 2. Column filters: must satisfy every active column filter
             for (const [colKey, filterVal] of activeColEntries) {
                 const col = columns.find((c) => c.key === colKey);
                 if (!col) continue;
@@ -339,12 +451,15 @@ export default function CustomDataTable<T>({
                 if (raw == null) return false;
 
                 if (col.filterType === 'select') {
+                    // Exact match for select dropdowns
                     if (String(raw) !== filterVal) return false;
                 } else if (col.filterType === 'number') {
+                    // Numeric equality for number filters
                     const target = Number(filterVal);
                     const actual = Number(raw);
                     if (Number.isNaN(target) || actual !== target) return false;
                 } else {
+                    // Case-insensitive substring match for text filters
                     if (!String(raw).toLowerCase().includes(filterVal.trim().toLowerCase())) {
                         return false;
                     }
@@ -363,6 +478,9 @@ export default function CustomDataTable<T>({
         columns,
     ]);
 
+    /**
+     * Enters edit mode for a single row by seeding draftValues from each editable column.
+     */
     const startEditing = useCallback(
         (row: KeyedRow<T>) => {
             const initialDraft: Record<string, string> = {};
@@ -376,6 +494,9 @@ export default function CustomDataTable<T>({
         [editableColumns]
     );
 
+    /**
+     * Discards draft changes for the active row and notifies the parent if provided.
+     */
     const cancelEditing = useCallback(
         (row: KeyedRow<T>) => {
             setEditingRowKey((current) => (current === row.__rowKey ? null : current));
@@ -386,10 +507,15 @@ export default function CustomDataTable<T>({
         [onRowCancel]
     );
 
+    /**
+     * Validates drafts, computes a minimal changed-fields diff, and awaits `onRowSave`.
+     * Keeps the row in edit mode if validation fails or if `onRowSave` throws/rejects.
+     */
     const saveEditing = useCallback(
         async (row: KeyedRow<T>) => {
             if (!onRowSave) return;
 
+            // Validate every editable column before attempting to persist
             const nextErrors: Record<string, string> = {};
             for (const col of editableColumns) {
                 const draft = draftValues[col.key] ?? getColumnEditRaw(col, row);
@@ -402,6 +528,7 @@ export default function CustomDataTable<T>({
                 return;
             }
 
+            // Build a partial diff containing only fields whose coerced value changed
             const changes: Record<string, unknown> = {};
             for (const col of editableColumns) {
                 const originalVal = (row as Record<string, unknown>)[col.key];
@@ -412,6 +539,7 @@ export default function CustomDataTable<T>({
                 }
             }
 
+            // Strip internal __rowKey before passing rows back to caller
             const { __rowKey: rowKey, ...originalRow } = row;
             const updatedRow = {
                 ...(originalRow as T),
@@ -421,16 +549,19 @@ export default function CustomDataTable<T>({
             setSavingRowKey(rowKey);
             try {
                 await onRowSave(rowKey, changes as Partial<T>, updatedRow, originalRow as T);
+                // Only close edit mode when persistence succeeds
                 setEditingRowKey(null);
                 setDraftValues({});
                 setFieldErrors({});
             } finally {
+                // Always clear saving spinner/disabled state even on rejection
                 setSavingRowKey(null);
             }
         },
         [draftValues, editableColumns, onRowSave]
     );
 
+    // Map our Column<T> definitions into react-data-table-component TableColumn configs
     const rdtColumns: TableColumn<KeyedRow<T>>[] = useMemo(() => {
         const editInputClasses =
             'w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900 focus:border-slate-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
@@ -443,6 +574,7 @@ export default function CustomDataTable<T>({
                 right: c.align === 'right',
                 center: c.align === 'center',
                 sortable: isSortable,
+                // Provide raw sort value for built-in fallback sorting/metadata
                 selector: (row) => {
                     const val = c.sortValue
                         ? c.sortValue(row)
@@ -456,10 +588,12 @@ export default function CustomDataTable<T>({
                 cell: (row) => {
                     const isEditingRow = hasInlineEditing && editingRowKey === row.__rowKey;
 
+                    // Swap display cell for inline editor control while editing this row
                     if (isEditingRow && c.editable) {
                         const value = draftValues[c.key] ?? getColumnEditRaw(c, row);
                         const error = fieldErrors[c.key];
 
+                        // Keyboard shortcuts: Escape cancels, Enter saves (except on selects)
                         const handleKeyDown = (
                             e: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>
                         ) => {
@@ -484,6 +618,7 @@ export default function CustomDataTable<T>({
                                                 ...prev,
                                                 [c.key]: nextVal,
                                             }));
+                                            // Clear this field's validation error as soon as the user edits it
                                             setFieldErrors((prev) => {
                                                 const copy = { ...prev };
                                                 delete copy[c.key];
@@ -512,6 +647,7 @@ export default function CustomDataTable<T>({
                                                 ...prev,
                                                 [c.key]: nextVal,
                                             }));
+                                            // Clear this field's validation error as soon as the user edits it
                                             setFieldErrors((prev) => {
                                                 const copy = { ...prev };
                                                 delete copy[c.key];
@@ -534,6 +670,7 @@ export default function CustomDataTable<T>({
                         );
                     }
 
+                    // Normal read-only cell rendering
                     return c.render
                         ? c.render(row)
                         : ((row as Record<string, unknown>)[c.key] as React.ReactNode);
@@ -541,6 +678,7 @@ export default function CustomDataTable<T>({
             };
         });
 
+        // Append trailing Edit / Save / Cancel column when inline editing is enabled
         if (hasInlineEditing) {
             mapped.push({
                 id: '__inline_actions',
@@ -577,6 +715,7 @@ export default function CustomDataTable<T>({
                     return (
                         <button
                             type="button"
+                            // Disable editing other rows while one row is already in edit mode
                             disabled={editingRowKey !== null && editingRowKey !== row.__rowKey}
                             onClick={() => startEditing(row)}
                             className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -602,6 +741,7 @@ export default function CustomDataTable<T>({
         startEditing,
     ]);
 
+    // Memoize DataTable theme and custom style overrides
     const customStyles = useMemo(
         () => getCustomTableStyles(isDark, surface),
         [isDark, surface]
@@ -620,8 +760,12 @@ export default function CustomDataTable<T>({
         setColumnFilters({});
     }, [setQuery]);
 
+    // Select dataset to export based on exportScope
     const rowsToExport = exportScope === 'all' ? keyedRows : filteredRows;
 
+    /**
+     * Generates and downloads a UTF-8 BOM-prefixed CSV file (for Excel compatibility).
+     */
     const handleExportCsv = useCallback(() => {
         const lines: string[] = [];
         if (exportHeaders) {
@@ -640,6 +784,9 @@ export default function CustomDataTable<T>({
         );
     }, [exportHeaders, exportableColumns, rowsToExport, exportFilename]);
 
+    /**
+     * Generates and downloads a pretty-printed JSON array containing exportable columns.
+     */
     const handleExportJson = useCallback(() => {
         const payload = rowsToExport.map((row) => {
             const record: Record<string, unknown> = {};
@@ -656,12 +803,14 @@ export default function CustomDataTable<T>({
         );
     }, [rowsToExport, exportableColumns, exportFilename]);
 
+    // Early return is placed after all hooks to satisfy react-hooks/rules-of-hooks
     if (rows.length === 0 && empty) return <>{empty}</>;
 
     const borderClasses =
         s?.tableBorder ??
         'border-slate-200 dark:border-slate-800 divide-slate-200 dark:divide-slate-800';
 
+    // Show a filter-specific empty state when rows exist but none match the active filters
     const noMatchesComponent = hasActiveFilters ? (
         <div className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
             No matching rows for the current filters.
@@ -689,6 +838,7 @@ export default function CustomDataTable<T>({
 
     return (
         <div className={`space-y-3 ${className}`}>
+            {/* Top toolbar: search, per-column filters, clear button, and export controls */}
             {showToolbar && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className={`flex flex-1 flex-wrap items-center gap-2 ${alignClass}`}>
@@ -787,6 +937,7 @@ export default function CustomDataTable<T>({
                 </div>
             )}
 
+            {/* Table container */}
             <div
                 className={`workspace-rdt overflow-x-auto rounded-xl border ${borderClasses}`}
                 aria-label={caption}
