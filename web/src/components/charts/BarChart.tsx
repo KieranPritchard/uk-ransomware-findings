@@ -17,8 +17,10 @@ import { hexToRgba, resolveChartTheme } from "./tokens";
 import { useIsDarkMode } from "./useIsDarkMode";
 import type { ChartDatum, ChartSummary, ChartThemeInput } from "@/types/ChartTypes";
 
+// Registers the needed elements for the chart
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip);
 
+// Defines the charts needed for the bar chart
 export interface BarChartProps {
     data: ChartDatum[];
     orientation?: "vertical" | "horizontal";
@@ -46,14 +48,17 @@ export function BarChart({
     barThickness,
     formatTooltip,
 }: BarChartProps): React.JSX.Element {
+    // Resolves the themes
     const detectedDark = useIsDarkMode(theme?.isDark);
     const { isDark, accentHex, palette, fontFamily } = resolveChartTheme(theme, detectedDark);
 
+    // Calculates the total sum of the data and checks if data was provided
     const total = data.reduce((sum, item) => sum + (Number.isFinite(item.value) ? item.value : 0), 0);
     if (data.length === 0 || total === 0) {
         return <EmptyState message={emptyMessage} className={heightClass} />;
     }
 
+    // Handles the charts orientation
     const isHorizontal = orientation === "horizontal";
     const xMin = isHorizontal ? valueAxisMin : undefined;
     const yMin = !isHorizontal ? valueAxisMin : undefined;

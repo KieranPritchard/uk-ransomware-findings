@@ -19,8 +19,10 @@ import { hexToRgba, resolveChartTheme } from "./tokens";
 import { useIsDarkMode } from "./useIsDarkMode";
 import { ChartDatum, ChartSummary, ChartThemeInput } from "@/types/ChartTypes";
 
+// Registers the elements of the charts
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
 
+// Defines the types used for the props of the area chart
 export interface AreaLineChartProps {
     data: ChartDatum[];
     datasetLabel?: string;
@@ -40,14 +42,17 @@ export function AreaLineChart({
     heightClass = "h-52",
     formatTooltip,
 }: AreaLineChartProps): React.JSX.Element {
+    // Resolves the current theme for the correct colours
     const detectedDark = useIsDarkMode(theme?.isDark);
     const { isDark, accentHex, palette, fontFamily } = resolveChartTheme(theme, detectedDark);
 
+    // Gets the last value and checks if data was provided
     const lastValue = data[data.length - 1]?.value ?? 0;
     if (data.length === 0 || lastValue === 0) {
         return <EmptyState message={emptyMessage} className={heightClass} />;
     }
 
+    // Defines the data to build the area chart from
     const chartData: ChartData<"line"> = {
         labels: data.map((d) => d.label),
         datasets: [
@@ -77,6 +82,7 @@ export function AreaLineChart({
         ],
     };
 
+    // Defines the options of the chart
     const options: ChartOptions<"line"> = {
         responsive: true,
         maintainAspectRatio: false,
@@ -141,6 +147,7 @@ export function AreaLineChart({
         },
     };
 
+    // Returns the chart element
     return (
         <div className="space-y-2.5">
             {summary && (

@@ -16,8 +16,10 @@ import { resolveChartTheme } from "./tokens";
 import { useIsDarkMode } from "./useIsDarkMode";
 import { ChartDatum, ChartSummary, ChartThemeInput } from "@/types/ChartTypes";
 
+// Registers the needed chart elements
 ChartJS.register(ArcElement, Tooltip, Legend);
 
+// Defines the types needed for the components
 export interface DonutChartProps {
     data: ChartDatum[];
     centerSubLabel?: string;
@@ -35,14 +37,17 @@ export function DonutChart({
     theme,
     heightClass = "h-56",
 }: DonutChartProps): React.JSX.Element {
+    // Resolves the theme
     const detectedDark = useIsDarkMode(theme?.isDark);
     const { isDark, seriesPalette, palette, fontFamily } = resolveChartTheme(theme, detectedDark);
 
+    // Calculates the total from the data provided and checks if any data was provided
     const total = data.reduce((sum, item) => sum + (Number.isFinite(item.value) ? item.value : 0), 0);
     if (data.length === 0 || total === 0) {
         return <EmptyState message={emptyMessage} className={heightClass} />;
     }
 
+    // Builds the center label
     const centerLabelPlugin: Plugin<"doughnut"> = {
         id: "donutCenterLabel",
         afterDraw(chart) {
@@ -65,6 +70,7 @@ export function DonutChart({
         },
     };
 
+    // Builds the chart data
     const chartData: ChartData<"doughnut"> = {
         labels: data.map((d) => d.label),
         datasets: [
@@ -80,6 +86,7 @@ export function DonutChart({
         ],
     };
 
+    // Defines the options for the chart
     const options: ChartOptions<"doughnut"> = {
         responsive: true,
         maintainAspectRatio: false,
