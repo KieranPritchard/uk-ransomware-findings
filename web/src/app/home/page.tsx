@@ -15,6 +15,9 @@ import { useAuth } from "@/context/AuthContext";
 import SnapshotActivityChart from "@/components/features/SnapshotActivityChart";
 import TopFamiliesChart from "@/components/features/TopFamiliesChart";
 import Button from "@/components/ui/Button";
+import VictimSectorsPieChart from "@/components/features/VictimSectorsPieChart";
+import SnapshotTrendLineChart from "@/components/features/SnapshotTrendLineChart";
+
 
 // Per-tab request state so one failing endpoint does not block the rest
 interface SectionState<T> {
@@ -45,7 +48,7 @@ function TableStateBox({ message, tone = "neutral" }: { message: string; tone?: 
 }
 
 export default function HomePage(): React.JSX.Element {
-    const { a } = useTheme();
+    const { a, s } = useTheme();
 
     // Brings in the routing
     const router = useRouter();
@@ -472,7 +475,53 @@ export default function HomePage(): React.JSX.Element {
                 </Card>
             </section>
 
+            {/* Sector distribution & cumulative snapshot trend */}
+            <section aria-label="Trends and distribution" className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <Card
+                    title="Cumulative Snapshot Trend"
+                    className="min-h-72 lg:col-span-7"
+                >
+                    <div className="mb-3 flex items-center justify-between">
+                        <span className={`text-xs ${s?.textSecondary ?? "text-slate-500 dark:text-slate-400"}`}>
+                            Rolling capture curve
+                        </span>
+                        <Badge tone="info">14D</Badge>
+                    </div>
+                    {snapshots.loading ? (
+                        <TableStateBox message="Loading…" tone="info" />
+                    ) : snapshots.error ? (
+                        <TableStateBox message={snapshots.error} tone="warning" />
+                    ) : (
+                        <SnapshotTrendLineChart
+                            snapshots={snapshots.rows.map((row) => ({ capturedAt: row.capturedAt }))}
+                            days={14}
+                        />
+                    )}
+                </Card>
 
+                <Card
+                    title="Victims by Sector"
+                    className="min-h-72 lg:col-span-5"
+                >
+                    <div className="mb-3 flex items-center justify-between">
+                        <span className={`text-xs ${s?.textSecondary ?? "text-slate-500 dark:text-slate-400"}`}>
+                            Distribution
+                        </span>
+                        <Badge tone="accent">Top 6</Badge>
+                    </div>
+                    {victims.loading ? (
+                        <TableStateBox message="Loading…" tone="info" />
+                    ) : victims.error ? (
+                        <TableStateBox message={victims.error} tone="warning" />
+                    ) : (
+                        <VictimSectorsPieChart
+                            sectors={victims.rows.map((row) => ({ sector: row.sector, count: 1 }))}
+                            limit={6}
+                        />
+                    )}
+                </Card>
+            </section>
+ 
 
             {/* Tabbed records explorer */}
             <section aria-label="Recent activity">
