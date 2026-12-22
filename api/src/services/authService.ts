@@ -118,4 +118,14 @@ class AuthService {
             return next(error);
         }
     }
+
+    // Handles logging out
+    async logout(request: Request, response: Response, next: NextFunction) {
+        try {
+            await AuthToken.deleteOne({ _id: request.authTokenId });
+            return response.sendStatus(204);
+        } catch (error) {
+            return next(error);
+        }
+    }
 }
