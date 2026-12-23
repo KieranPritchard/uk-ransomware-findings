@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { victimController } from "../controllers/victimController.js";
+import { victimController } from "../controllers/victim.controller.js";
 
 const router = Router();
 

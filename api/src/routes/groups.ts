@@ -1,5 +1,5 @@
 import { Router} from "express";
-import { groupController } from "../controllers/groupController.js";
+import { groupController } from "../controllers/group.controller.js";
 
 // Creates a new router
 const router = Router();

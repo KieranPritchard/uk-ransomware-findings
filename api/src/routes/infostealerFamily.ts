@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { familyController } from "../controllers/familyController.js";
+import { familyController } from "../controllers/family.controller.js";
 
 // Creates a new router
 const router = Router()

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { snapshotController } from "../controllers/snapshotController.js";
+import { snapshotController } from "../controllers/snapshot.controller.js";
 
 // Creates a new router
 const router = Router();
