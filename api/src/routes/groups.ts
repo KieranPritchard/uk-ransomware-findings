@@ -1,9 +1,4 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
-import mongoose from "mongoose";
-import { Group } from "../models/Group.js";
-import { Victim } from "../models/Victims.js";
-import { groupSchema } from "../schema/group.schema.js";
-import { formatZodErrors } from "../lib/formatZodErrors.js";
+import { Router} from "express";
 import { groupController } from "../controllers/groupController.js";
 
 // Creates a new router
