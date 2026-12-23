@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SectorService, type SectorRepo } from "./sectorService.js";
+import { SectorService, type SectorRepo } from "./sector.service.js";
 import { ResourceError } from "./resource.error.js";
 
 function makeFakeSectorRepo(): SectorRepo {

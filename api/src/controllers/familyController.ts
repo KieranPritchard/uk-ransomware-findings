@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { familySchema } from "../schema/family.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { ResourceError } from "../services/resource.error.js";
-import { familyService } from "../services/familyService.js";
+import { familyService } from "../services/family.service.js";
 
 export const familyController = {
   // Handles getting all of the families

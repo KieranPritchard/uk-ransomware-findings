@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { ResourceError } from "./resource.error.js";
-import {GroupService, type GroupRepo } from "./groupsService.js";
+import {GroupService, type GroupRepo } from "./group.service.js";
 
 function makeFakeGroupRepo(): GroupRepo {
 	const groups = [

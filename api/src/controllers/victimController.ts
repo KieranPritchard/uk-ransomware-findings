@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { victimSchema } from "../schema/victim.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { ResourceError } from "../services/resource.error.js";
-import { victimService } from "../services/victimService.js";
+import { victimService } from "../services/victim.service.js";
 
 export const victimController = {
     // Handles getting all of the victims

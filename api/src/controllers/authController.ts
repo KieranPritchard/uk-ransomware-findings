@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { registerSchema } from "../schema/register.schema.js";
 import { loginSchema } from "../schema/login.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
-import { AuthError, authService } from "../services/authService.js";
+import { AuthError, authService } from "../services/auth.service.js";
 
 // Controller to handle the auth functions
 export const authController = {

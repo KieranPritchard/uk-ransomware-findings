@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { groupSchema } from "../schema/group.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { ResourceError } from "../services/resource.error.js";
-import { groupService } from "../services/groupsService.js";
+import { groupService } from "../services/group.service.js";
 
 // Builds the group controller
 export const groupController = {

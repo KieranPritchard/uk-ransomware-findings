@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { FamilyService, type FamilyRepo } from "./familyService.js";
+import { FamilyService, type FamilyRepo } from "./family.service.js";
 import { ResourceError } from "./resource.error.js";
 
 function makeFakeFamilyRepo(): FamilyRepo {

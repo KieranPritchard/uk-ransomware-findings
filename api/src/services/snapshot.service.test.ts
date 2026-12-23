@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SnapshotService, type SnapshotRepo } from "./snapshotService.js";
+import { SnapshotService, type SnapshotRepo } from "./snapshot.service.js";
 import { ResourceError } from "./resource.error.js";
 
 function makeFakeSnapshotRepo(): SnapshotRepo {

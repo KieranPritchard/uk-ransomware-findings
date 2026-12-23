@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { sectorSchema } from "../schema/sector.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { ResourceError } from "../services/resource.error.js";
-import { sectorService } from "../services/sectorService.js";
+import { sectorService } from "../services/sector.service.js";
 
 export const sectorController = {
     // Handles getting all of the sectors
