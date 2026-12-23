@@ -4,9 +4,11 @@
   "description": "",
   "main": "dist/index.js",
   "scripts": {
-    "test": "npm run typecheck",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "test:unit": "tsx --test \"src/**/*.test.ts\"",
+    "test:integration": "tsx --test \"test/integration/**/*.test.ts\"",
+    "test": "npm run test:unit",
     "typecheck": "tsc --noEmit",
     "start": "node dist/index.js"
   },
