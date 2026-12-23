@@ -34,8 +34,10 @@ function makeFakeFamilyRepo(): FamilyRepo {
         updateFamilyById(id, data) {
             const idx = families.findIndex((f) => f._id === id);
             if (idx === -1) return null as never;
+
             const existing = families[idx];
             if (!existing) return null as never;
+            
             families[idx] = { ...existing, ...data, _id: existing._id };
             return families[idx] as never;
         },

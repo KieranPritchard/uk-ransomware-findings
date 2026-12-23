@@ -1,0 +1,60 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { SectorService, type SectorRepo } from "./sectorService.js";
+import { ResourceError } from "./resource.error.js";
+
+function makeFakeSectorRepo(): SectorRepo {
+    const sectors = [{ _id: "sec_1", name: "Healthcare" }];
+    const ukSectors = new Set(["Healthcare"]);
+
+    return {
+        findUkSectorNames() {
+            return [...ukSectors] as never;
+        },
+        findSectorsByNames(names) {
+            return sectors.filter((s) => names.includes(s.name)) as never;
+        },
+        findSectorById(id) {
+            return (sectors.find((s) => s._id === id) ?? null) as never;
+        },
+        ukVictimExistsForSector(sectorName) {
+            return (ukSectors.has(sectorName) ? { _id: sectorName } : null) as never;
+        },
+        createSector(data) {
+            const doc = { _id: "sec_2", ...data };
+            sectors.push(doc as never);
+            return doc as never;
+        },
+        updateSectorById(id, data) {
+            const idx = sectors.findIndex((s) => s._id === id);
+            if (idx === -1) return null as never;
+            
+            const existing = sectors[idx];
+            if (!existing) return null as never;
+
+            sectors[idx] = { ...existing, ...data, _id: existing._id };
+            return sectors[idx] as never;
+        },
+        deleteSectorById(id) {
+            const idx = sectors.findIndex((s) => s._id === id);
+            if (idx === -1) return null as never;
+            return sectors.splice(idx, 1)[0] as never;
+        },
+    };
+}
+
+describe("SectorService", () => {
+    it("lists sectors referenced by UK victims", async () => {
+        const service = new SectorService(makeFakeSectorRepo());
+        const list = await service.list();
+        assert.equal(list.length, 1);
+    });
+
+    it("throws 404 when deleting missing sector", async () => {
+        const service = new SectorService(makeFakeSectorRepo());
+        await assert.rejects(
+        () => service.remove("missing"),
+        (err) => err instanceof ResourceError && err.status === 404,
+        );
+    });
+});
