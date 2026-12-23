@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { snapshotSchema } from "../schema/snapshot.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { ResourceError } from "../services/resource.error.js";
-import { snapshotService } from "../services/snapshot.js";
+import { snapshotService } from "../services/snapshotService.js";
 
 export const snapshotController = {
     // Handles getting all of the snapshots
