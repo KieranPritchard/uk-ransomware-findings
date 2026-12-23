@@ -7,10 +7,10 @@ import { getUkVictimIds } from "../lib/ukVictimIds.js";
 import { ResourceError } from "./resource.error.js";
 
 export type FamilyInput = {
-  snapshotId: string;
-  victimId: string;
-  family: string;
-  count: number;
+    snapshotId: string;
+    victimId: string;
+    family: string;
+    count: number;
 };
 
 // Default repository wiring family operations to Mongoose models
