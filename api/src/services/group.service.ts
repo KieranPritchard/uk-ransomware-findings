@@ -72,6 +72,9 @@ export class GroupService {
 
     // Updates a group and returns the new version
     async update(id: string, input: { name: string }) {
+        if (!input?.name?.trim() || !id.trim()) {
+            throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
+        }
         try {
             const updatedGroup = await this.repo.updateGroupById(id, input);
             if (!updatedGroup) {
@@ -88,9 +91,16 @@ export class GroupService {
 
     // Deletes a group
     async remove(id: string) {
-        const deletedGroup = await this.repo.deleteGroupById(id);
-        if (!deletedGroup) {
-            throw new ResourceError(404, { errors: { id: ["Group not found"] } });
+        if (!id.trim) {
+            throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
+        }
+        try{
+            const deletedGroup = await this.repo.deleteGroupById(id);
+            if (!deletedGroup) {
+                throw new ResourceError(404, { errors: { id: ["Group not found"] } });
+            }
+        } catch (error) {
+            throw error;
         }
     }
 }
