@@ -1,9 +1,9 @@
-// src/controllers/auth.controller.ts
 import type { NextFunction, Request, Response } from "express";
 import { registerSchema } from "../schema/register.schema.js";
 import { loginSchema } from "../schema/login.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { AuthError, authService } from "../services/auth.service.js";
+import { forgotPasswordSchema, resetPasswordSchema } from "../schema/passwordReset.schema.js";
 
 // Controller to handle the auth functions
 export const authController = {
@@ -65,6 +65,33 @@ export const authController = {
             await authService.logout(req.authTokenId);
             return res.sendStatus(204);
         } catch (err) {
+            return next(err);
+        }
+    },
+
+    // Handles requesting a password reset link
+    forgotPassword(req: Request, res: Response) {
+        const parsed = forgotPasswordSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            return res.status(422).json({ errors: formatZodErrors(parsed.error) });
+        }
+
+        // Sends the same reply before looking up the account
+        res.json({ message: "If that account exists, we've sent a reset link." });
+        void authService.requestPasswordReset(parsed.data.email).catch(console.error);
+    },
+
+    // Handles setting the new password
+    async resetPassword(req: Request, res: Response, next: NextFunction) {
+        const parsed = resetPasswordSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            return res.status(422).json({ errors: formatZodErrors(parsed.error) });
+        }
+
+        try {
+            return res.json(await authService.resetPassword(parsed.data));
+        } catch (err) {
+            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
             return next(err);
         }
     },

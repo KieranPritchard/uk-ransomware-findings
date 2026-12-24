@@ -1,3 +1,4 @@
+// services/auth.service.test.ts
 import { describe, it } from "node:test";
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
@@ -13,7 +14,7 @@ type FakeUser = {
     password: string;
 };
 
-type FakeAuthRepo = AuthRepo & { deletedTokenIds: string[] };
+type FakeAuthRepo = AuthRepo & { deletedTokenIds: string[]; emails: string[] };
 
 // Builds the fake operations for using the repository
 function makeFakeAuthRepo(): FakeAuthRepo {
@@ -28,6 +29,8 @@ function makeFakeAuthRepo(): FakeAuthRepo {
         }],
     ]);
     const deletedTokenIds: string[] = [];
+    const resets = new Map<string, string>(); // tokenHash -> userId
+    const emails: string[] = [];
 
     // Returns the different actions that can be used
     return {
@@ -45,15 +48,6 @@ function makeFakeAuthRepo(): FakeAuthRepo {
         getUsers: () => Array.from(users.values()) as never,
         findUserByEmailWithPassword: (email) =>
             (Array.from(users.values()).find((user) => user.email === email) ?? null) as never,
-        updatePassword: async (email, passwordHash) => {
-            const existingEntry = [...users.entries()].find(([, user]) => user.email === email);
-            if (!existingEntry) {
-                return { matchedCount: 0, modifiedCount: 0 } as never;
-            }
-            const [id, user] = existingEntry;
-            users.set(id, { ...user, password: passwordHash });
-            return { matchedCount: 1, modifiedCount: 1 } as never;
-        },
         findUserById: (id) => {
             if (id === "invalid-id") {
                 throw new mongoose.Error.CastError("ObjectId", id, "_id");
@@ -64,7 +58,26 @@ function makeFakeAuthRepo(): FakeAuthRepo {
         deleteTokenById: async (id) => {
             deletedTokenIds.push(id);
         },
+        saveResetToken: async (userId, tokenHash) => {
+            resets.set(tokenHash, String(userId));
+        },
+        consumeResetToken: (tokenHash) => {
+            const user = resets.get(tokenHash);
+            resets.delete(tokenHash);
+            return (user ? { user } : null) as never;
+        },
+        updatePasswordById: (id, password) => {
+            const user = users.get(String(id));
+            if (user) user.password = password;
+            return (user ?? null) as never;
+        },
+        deleteUserTokens: async () => {},
+        sendMail: async (_to, _subject, text) => {
+            emails.push(text);
+        },
+        isBreached: async () => false,
         deletedTokenIds,
+        emails,
     };
 }
 
@@ -85,12 +98,18 @@ describe("AuthService", () => {
         );
     });
 
-    it("rejects forgotPassword when passwords do not match", async () => {
+    it("sends nothing for an unknown email", async () => {
+        const repo = makeFakeAuthRepo();
+        await new AuthService(repo).requestPasswordReset("missing@example.com");
+        assert.equal(repo.emails.length, 0);
+    });
+
+    it("rejects resetPassword when passwords do not match", async () => {
         const service = new AuthService(makeFakeAuthRepo());
         await assert.rejects(
             () =>
-                service.forgotPassword({
-                    email: "test1@example.com",
+                service.resetPassword({
+                    token: "x",
                     password: "NewPassword123!",
                     confirmPassword: "DifferentPassword123!",
                 }),
@@ -98,33 +117,21 @@ describe("AuthService", () => {
         );
     });
 
-    it("rejects forgotPassword for an unknown email", async () => {
-        const service = new AuthService(makeFakeAuthRepo());
-        await assert.rejects(
-            () =>
-                service.forgotPassword({
-                    email: "missing@example.com",
-                    password: "NewPassword123!",
-                    confirmPassword: "NewPassword123!",
-                }),
-            (err) => err instanceof AuthError && err.status === 404,
-        );
-    });
-
-    it("updates the password on forgotPassword and lets the user log in with it", async () => {
+    it("resets the password once using the emailed token", async () => {
         const repo = makeFakeAuthRepo();
         const service = new AuthService(repo);
+        await service.requestPasswordReset("test1@example.com");
 
-        const res = await service.forgotPassword({
-            email: "test1@example.com",
-            password: "NewPassword123!",
-            confirmPassword: "NewPassword123!",
-        });
-        assert.deepEqual(res, { message: "Password updated successfully" });
+        // Pulls the token out of the email and checks it exists
+        const token = repo.emails[0]?.match(/#token=([a-f0-9]+)/)?.[1];
+        assert.ok(token, "Expected a reset token in the email");
+        const input = { token, password: "NewPassword123!", confirmPassword: "NewPassword123!" };
 
+        await service.resetPassword(input);
         await assert.doesNotReject(() =>
-            service.login({ email: "test1@example.com", password: "NewPassword123!" }),
+            service.login({ email: "test1@example.com", password: input.password }),
         );
+        await assert.rejects(() => service.resetPassword(input), AuthError);
     });
 
     it("rejects logging in a user without required input", async () => {
