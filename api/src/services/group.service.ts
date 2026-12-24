@@ -57,6 +57,9 @@ export class GroupService {
 
     // Creates a new group
     async create(input: { name: string }) {
+        if (!input?.name?.trim()) {
+            throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
+        }
         try {
             return await this.repo.createGroup(input);
         } catch (error) {

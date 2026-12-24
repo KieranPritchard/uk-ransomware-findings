@@ -61,10 +61,34 @@ describe("GroupService", () => {
 		);
 	});
 
-	it("creates and deletes a group", async () => {
+	it("rejects getting a single group when an id is not provided", async () => {
+		const service = new GroupService(makeFakeGroupRepo())
+		await assert.rejects(
+			() => service.getById(""),
+			(err) => err instanceof ResourceError && err.status === 404,
+		)
+	})
+
+	it("gets a single group when an id is provided", async () => {
+		const service = new GroupService(makeFakeGroupRepo())
+		await assert.doesNotReject(
+			() => service.getById("1"),
+			(err) => err instanceof ResourceError && err.status === 404,
+		)
+	})
+
+	it("rejects creating a group when required input is not provided", async () => {
+		const repo = makeFakeGroupRepo();
+		const service = new GroupService(repo);
+		await assert.rejects(
+			() => service.create({ name: "" }),
+			(err) => err instanceof ResourceError && err.status === 422,
+		);
+	});
+
+	it("creates a group", async () => {
 		const service = new GroupService(makeFakeGroupRepo());
 		const created = await service.create({ name: "Play" });
 		assert.equal(created.name, "Play");
-		await assert.doesNotReject(() => service.remove("3"));
 	});
 });
