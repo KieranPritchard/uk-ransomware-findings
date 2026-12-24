@@ -21,6 +21,7 @@ export class AuthError extends Error {
 export const defaultAuthRepo = {
     userExists: (email: string) => User.exists({ email }),
     createUser: (data: { name: string; email: string; password: string }) => User.create(data),
+    getUsers: () => User.find(),
     findUserByEmailWithPassword: (email: string) => User.findOne({ email }).select("+password"),
     findUserById: (id: string) => User.findById(id),
     createToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
@@ -135,6 +136,16 @@ export class AuthService {
                 throw new AuthError(401, { message: "Unauthenticated" });
             }
             throw error;
+        }
+    }
+
+    // !IMPORTANT do not use this function on any of the production routes this is for testing only
+    // Function to list the users
+    async list() {
+        try {
+            return this.repo.getUsers();
+        } catch (error) {
+            throw error
         }
     }
 
