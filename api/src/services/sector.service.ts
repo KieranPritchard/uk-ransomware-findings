@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
-import { Sector } from "../models/Sector.js";
-import { Victim } from "../models/Victims.js";
+import { Sector } from "../models/sector.model.js";
+import { Victim } from "../models/victim.model.js";
 import { ResourceError } from "./resource.error.js";
 
 // Default repository wiring sector operations to Mongoose models

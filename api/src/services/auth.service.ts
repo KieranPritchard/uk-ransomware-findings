@@ -1,9 +1,9 @@
 import { user } from "../types/user.js";
-import { User } from "../models/User.js";
+import { User } from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
-import { AuthToken } from "../models/AuthToken.js";
+import { AuthToken } from "../models/AuthToken.model.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;

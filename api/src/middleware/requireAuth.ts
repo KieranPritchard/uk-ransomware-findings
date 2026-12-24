@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { AuthToken } from "../models/AuthToken.js";
+import { AuthToken } from "../models/AuthToken.model.js";
 
 export async function requireAuth(
   request: Request,

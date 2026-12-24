@@ -1,7 +1,7 @@
 // src/services/group.service.ts
 import mongoose from "mongoose";
-import { Group } from "../models/Group.js";
-import { Victim } from "../models/Victims.js";
+import { Group } from "../models/group.model.js";
+import { Victim } from "../models/victim.model.js";
 import { ResourceError } from "./resource.error.js";
 
 // Default repository wiring group operations to Mongoose models

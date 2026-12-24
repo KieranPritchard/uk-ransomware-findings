@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
-import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
-import { InfostealerFamily } from "../models/InforstealerFamily.js";
-import { Victim } from "../models/Victims.js";
+import { InfostealerSnapshot } from "../models/snapshot.model.js";
+import { InfostealerFamily } from "../models/family.model.js";
+import { Victim } from "../models/victim.model.js";
 import { getUkVictimIds } from "../lib/ukVictimIds.js";
 import { ResourceError } from "./resource.error.js";
 

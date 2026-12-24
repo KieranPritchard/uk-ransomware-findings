@@ -1,8 +1,8 @@
 // src/services/family.service.ts
 import mongoose from "mongoose";
-import { InfostealerFamily } from "../models/InforstealerFamily.js";
-import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
-import { Victim } from "../models/Victims.js";
+import { InfostealerFamily } from "../models/family.model.js";
+import { InfostealerSnapshot } from "../models/snapshot.model.js";
+import { Victim } from "../models/victim.model.js";
 import { getUkVictimIds } from "../lib/ukVictimIds.js";
 import { ResourceError } from "./resource.error.js";
 

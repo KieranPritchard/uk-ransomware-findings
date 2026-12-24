@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Victim } from "../models/Victims.js";
+import { Victim } from "../models/victim.model.js";
 import { ResourceError } from "./resource.error.js";
 
 // Default repository wiring victim operations to Mongoose models

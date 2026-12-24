@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { InfostealerFamily } from "../models/InforstealerFamily.js";
-import { InfostealerSnapshot } from "../models/InfostealerSnapshot.js";
-import { Group } from "../models/Group.js";
-import { Sector } from "../models/Sector.js";
-import { Victim, type IVictim } from "../models/Victims.js";
+import { InfostealerFamily } from "../models/family.model.js";
+import { InfostealerSnapshot } from "../models/snapshot.model.js";
+import { Group } from "../models/group.model.js";
+import { Sector } from "../models/sector.model.js";
+import { Victim, type IVictim } from "../models/victim.model.js";
 
 const infostealerSchema = z.object({
   update: z.string().nullable().optional(),
