@@ -40,7 +40,7 @@ export default function ForgotPasswordPage({
         router.replace("/login")
     }
 
-    // Loads a user if loggedin
+    // Loads a user if logged in
     useEffect(() => {
         if (!loading && user) router.replace(redirectTo);
     }, [loading, redirectTo, router, user]);
