@@ -40,6 +40,10 @@ export class SectorService {
 
     // Creates a new sector
     async create(input: Record<string, unknown>) {
+        if (!input.name) {
+            throw new ResourceError(422, { errors: { id: ["Sector not found"] } });
+        }
+
         try {
             return await this.repo.createSector(input);
         } catch (error) {
@@ -52,6 +56,10 @@ export class SectorService {
 
     // Updates a sector and returns the new version
     async update(id: string, input: Record<string, unknown>) {
+        if (!id.trim() || !input.name) {
+            throw new ResourceError(422, { errors: { id: ["Sector not found"] } });
+        }
+
         try {
             const sector = await this.repo.updateSectorById(id, input);
             if (!sector) {
