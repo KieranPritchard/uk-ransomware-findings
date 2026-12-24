@@ -10,6 +10,7 @@ import ResetPasswordForm, {
     type ResetPasswordFormValues,
 } from "@/components/auth/ForgotPasswordForm";
 import { forgotPasswordSchema } from "@/schema/forgotPassword.schema";
+import { api } from "@/lib/api";
 
 // Defines the props for the page
 export interface ForgotPasswordPageProps {
@@ -26,17 +27,17 @@ export default function ForgotPasswordPage({
     const auth = useAuth<unknown>() as unknown as {
         user: unknown;
         loading: boolean;
-        resetPassword: (
-            email: string,
-            password: string,
-            confirmPassword: string,
-        ) => Promise<void>;
     };
-    const { user, loading, resetPassword } = auth;
+    const { user, loading } = auth;
 
     // Handles password resets
-    async function handleResetPassword(values: ResetPasswordFormValues): Promise<void> {
-        await resetPassword(values.email, values.password, values.confirmPassword);
+    async function onResetPassword(values: ResetPasswordFormValues): Promise<void> {
+        await api.post("/forgot-password", {
+            email: values.email,
+            password: values.password,
+            confirmPassword: values.confirmPassword
+        })
+        router.replace("/login")
     }
 
     // Loads a user if loggedin
@@ -63,7 +64,7 @@ export default function ForgotPasswordPage({
                 initialValues={{ email: "", password: "", confirmPassword: "" }}
             >
                 <ResetPasswordForm
-                    onResetPassword={handleResetPassword}
+                    onResetPassword={onResetPassword}
                     loginHref={loginHref}
                 />
             </FormProvider>
