@@ -1,5 +1,8 @@
+import { describe, it } from "node:test";
 import { AuthToken } from "../models/AuthToken.js";
-import type { AuthRepo } from "./auth.service.js";
+import mongoose from "mongoose";
+import assert from "node:assert/strict";
+import { AuthError, AuthService, type AuthRepo } from "./auth.service.js";
 
 // Defines a fake user
 type FakeUser = {
@@ -28,6 +31,9 @@ function makeFakeAuthRepo(): AuthRepo {
         userExists: (email) =>
             ([...users.values()].find((user) => user.email === email) ?? null) as never,
         createUser: async (data) => {
+            if (!data.name || !data.email || !data.password) {
+                throw new mongoose.Error.ValidationError();
+            }
             const id = `user_${users.size + 1}`;
             const user = { _id: id, id, ...data };
             users.set(id, user);
@@ -48,3 +54,19 @@ function makeFakeAuthRepo(): AuthRepo {
         },
     };
 }
+
+describe("AuthService", () => {
+    it("rejects registration without required input", async () => {
+        const service = new AuthService(makeFakeAuthRepo());
+        await assert.rejects(
+            () => service.register({ name: "", email: "", password: "" }),
+            (err) => err instanceof AuthError && err.status === 422,
+        );
+    });
+
+    it("registers a user with required input", async () => {
+        const service = new AuthService(makeFakeAuthRepo());
+        const created = await service.register({name: "test_2", email: "test2@example.com", password: "Password123!"})
+    })
+
+});
