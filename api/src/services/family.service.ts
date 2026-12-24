@@ -5,13 +5,7 @@ import { InfostealerSnapshot } from "../models/snapshot.model.js";
 import { Victim } from "../models/victim.model.js";
 import { getUkVictimIds } from "../lib/ukVictimIds.js";
 import { ResourceError } from "./resource.error.js";
-
-export type FamilyInput = {
-    snapshotId: string;
-    victimId: string;
-    family: string;
-    count: number;
-};
+import { family } from "../types/family.js";
 
 // Default repository wiring family operations to Mongoose models
 export const defaultFamilyRepo = {
@@ -20,8 +14,8 @@ export const defaultFamilyRepo = {
     findFamilyForUkVictims: (id: string, victimIds: string[]) => InfostealerFamily.findOne({ _id: id, victimId: { $in: victimIds } }),
     findSnapshotById: (snapshotId: string) => InfostealerSnapshot.findById(snapshotId),
     ukVictimExistsBySourceId: (victimId: string) => Victim.exists({ sourceId: victimId, country: "GB" }),
-    createFamily: (data: FamilyInput & { sourceUpdatedAt: Date }) => InfostealerFamily.create(data),
-    updateFamilyById: (id: string, data: FamilyInput & { sourceUpdatedAt: Date }) => InfostealerFamily.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
+    createFamily: (data: family & { sourceUpdatedAt: Date }) => InfostealerFamily.create(data),
+    updateFamilyById: (id: string, data: family & { sourceUpdatedAt: Date }) => InfostealerFamily.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
     deleteFamilyById: (id: string) => InfostealerFamily.findByIdAndDelete(id),
 };
 
@@ -53,7 +47,7 @@ export class FamilyService {
     }
 
     // Validates snapshot + UK victim ownership and creates a family record
-    async create(input: FamilyInput) {
+    async create(input: family) {
         const snapshot = await this.repo.findSnapshotById(input.snapshotId);
             if (!snapshot) {
             throw new ResourceError(404, { errors: { snapshotId: ["Snapshot not found"] } });
@@ -77,7 +71,7 @@ export class FamilyService {
     }
 
     // Validates snapshot + UK victim ownership and updates a family record
-    async update(id: string, input: FamilyInput) {
+    async update(id: string, input: family) {
         const snapshot = await this.repo.findSnapshotById(input.snapshotId);
         if (!snapshot) {
             throw new ResourceError(404, { errors: { snapshotId: ["Snapshot not found"] } });
