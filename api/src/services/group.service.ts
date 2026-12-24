@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { Group } from "../models/group.model.js";
 import { Victim } from "../models/victim.model.js";
 import { ResourceError } from "./resource.error.js";
+import { group } from "../types/group.js";
 
 // Default repository wiring group operations to Mongoose models
 export const defaultGroupRepo = {
@@ -14,8 +15,8 @@ export const defaultGroupRepo = {
     findGroupsByNames: (names: string[]) => Group.find({ name: { $in: names } }),
     findGroupById: (id: string) => Group.findById(id),
     ukVictimExistsForGroup: (groupName: string) => Victim.exists({ country: "GB", group: groupName }),
-    createGroup: (data: { name: string }) => Group.create(data),
-    updateGroupById: (id: string, data: { name: string }) =>
+    createGroup: (data: group) => Group.create(data),
+    updateGroupById: (id: string, data: group) =>
         Group.findByIdAndUpdate(id, data, { new: true, runValidators: true }),
     deleteGroupById: (id: string) => Group.findByIdAndDelete(id),
 };
@@ -41,8 +42,8 @@ export class GroupService {
         const countByName = new Map(counts.map(({ _id, count }) => [_id, count]));
 
         return groups.map((group) => ({
-        ...group.toObject(),
-        victimCount: countByName.get(group.name) ?? 0,
+            ...group.toObject(),
+            victimCount: countByName.get(group.name) ?? 0,
         }));
     }
 
@@ -56,7 +57,7 @@ export class GroupService {
     }
 
     // Creates a new group
-    async create(input: { name: string }) {
+    async create(input: group) {
         if (!input?.name?.trim()) {
             throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
         }
@@ -71,7 +72,7 @@ export class GroupService {
     }
 
     // Updates a group and returns the new version
-    async update(id: string, input: { name: string }) {
+    async update(id: string, input: group) {
         if (!input?.name?.trim() || !id.trim()) {
             throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
         }
