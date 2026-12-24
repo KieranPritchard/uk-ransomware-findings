@@ -6,8 +6,8 @@ import { useAuth } from "@/context/AuthContext";
 import { FormProvider } from "@/context/FormContext";
 import AuthPageLayout from "@/layout/AuthPageLayout";
 import Spinner from "@/components/ui/Spinner";
-import ResetPasswordForm, {
-    type ResetPasswordFormValues,
+import ForgotPasswordForm, {
+    type ForgotPasswordFormValues,
 } from "@/components/auth/ForgotPasswordForm";
 import { forgotPasswordSchema } from "@/schema/forgotPassword.schema";
 import { api } from "@/lib/api";
@@ -30,14 +30,9 @@ export default function ForgotPasswordPage({
     };
     const { user, loading } = auth;
 
-    // Handles password resets
-    async function onResetPassword(values: ResetPasswordFormValues): Promise<void> {
-        await api.post("/forgot-password", {
-            email: values.email,
-            password: values.password,
-            confirmPassword: values.confirmPassword
-        })
-        router.replace("/login")
+    // Requests a password reset link
+    async function onForgotPassword(values: ForgotPasswordFormValues): Promise<void> {
+        await api.post("/forgot-password", { email: values.email });
     }
 
     // Loads a user if logged in
@@ -59,14 +54,8 @@ export default function ForgotPasswordPage({
 
     return (
         <AuthPageLayout>
-            <FormProvider
-                schema={forgotPasswordSchema}
-                initialValues={{ email: "", password: "", confirmPassword: "" }}
-            >
-                <ResetPasswordForm
-                    onResetPassword={onResetPassword}
-                    loginHref={loginHref}
-                />
+            <FormProvider schema={forgotPasswordSchema} initialValues={{ email: "" }}>
+                <ForgotPasswordForm onForgotPassword={onForgotPassword} loginHref={loginHref} />
             </FormProvider>
         </AuthPageLayout>
     );

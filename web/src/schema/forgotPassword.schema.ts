@@ -1,11 +1,6 @@
-import z from "zod";
-import { passwordSchema } from "./password.schema";
+import { z } from "zod";
 
+// Validates the email used to request a reset link
 export const forgotPasswordSchema = z.object({
-    email: z.email(),
-    password: passwordSchema,
-    confirmPassword: passwordSchema
-}).refine(data => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"]
-})
+    email: z.string().trim().email("Enter a valid email address"),
+});
