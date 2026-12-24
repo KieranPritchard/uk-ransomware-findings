@@ -23,6 +23,8 @@ export const defaultAuthRepo = {
     createUser: (data: { name: string; email: string; password: string }) => User.create(data),
     getUsers: () => User.find(),
     findUserByEmailWithPassword: (email: string) => User.findOne({ email }).select("+password"),
+    updatePassword: async (email: string, passwordHash: string) =>
+        User.updateOne({ email }, { $set: { password: passwordHash } }),
     findUserById: (id: string) => User.findById(id),
     createToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
         // Creates the authtoken for the current user
@@ -100,6 +102,42 @@ export class AuthService {
             }
             if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
                 throw new AuthError(422, { errors: { email: ["That email is already registered"] } });
+            }
+            throw error;
+        }
+    }
+
+    // Handles the forgotten password reset
+    async forgotPassword(input: { email: string; password: string; confirmPassword: string }) {
+        // Checks that the new password matches confirmation
+        if (input.password !== input.confirmPassword) {
+            throw new AuthError(422, {
+                errors: { confirmPassword: ["Passwords do not match"] },
+            });
+        }
+
+        // Checks if the user exists
+        const existing = await this.repo.userExists(input.email);
+        if (!existing) {
+            throw new AuthError(404, { errors: { email: ["No account found with that email"] } });
+        }
+
+        try {
+            // Hashes and updates the user's password
+            const passwordHash = await bcrypt.hash(input.password, 12);
+            const result = await this.repo.updatePassword(input.email, passwordHash);
+            if (result.matchedCount === 0) {
+                throw new AuthError(404, { errors: { email: ["No account found with that email"] } });
+            }
+
+            return { message: "Password updated successfully" };
+        } catch (error) {
+            // Handles the errors
+            if (error instanceof AuthError) {
+                throw error;
+            }
+            if (error instanceof mongoose.Error && error.name === "ValidationError") {
+                throw new AuthError(422, { errors: { form: ["Password details are invalid"] } });
             }
             throw error;
         }

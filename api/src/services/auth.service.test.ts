@@ -45,6 +45,15 @@ function makeFakeAuthRepo(): FakeAuthRepo {
         getUsers: () => Array.from(users.values()) as never,
         findUserByEmailWithPassword: (email) =>
             (Array.from(users.values()).find((user) => user.email === email) ?? null) as never,
+        updatePassword: async (email, passwordHash) => {
+            const existingEntry = [...users.entries()].find(([, user]) => user.email === email);
+            if (!existingEntry) {
+                return { matchedCount: 0, modifiedCount: 0 } as never;
+            }
+            const [id, user] = existingEntry;
+            users.set(id, { ...user, password: passwordHash });
+            return { matchedCount: 1, modifiedCount: 1 } as never;
+        },
         findUserById: (id) => {
             if (id === "invalid-id") {
                 throw new mongoose.Error.CastError("ObjectId", id, "_id");
@@ -59,6 +68,7 @@ function makeFakeAuthRepo(): FakeAuthRepo {
     };
 }
 
+// Runs the tests
 describe("AuthService", () => {
     it("rejects registration without required input", async () => {
         const service = new AuthService(makeFakeAuthRepo());
@@ -70,9 +80,51 @@ describe("AuthService", () => {
 
     it("registers a user with required input", async () => {
         const service = new AuthService(makeFakeAuthRepo());
-        await assert.doesNotReject ( 
-            () => service.register({ name: "test_2", email: "test2@example.com", password: "Password123!" })
-        )
+        await assert.doesNotReject(() =>
+            service.register({ name: "test_2", email: "test2@example.com", password: "Password123!" }),
+        );
+    });
+
+    it("rejects forgotPassword when passwords do not match", async () => {
+        const service = new AuthService(makeFakeAuthRepo());
+        await assert.rejects(
+            () =>
+                service.forgotPassword({
+                    email: "test1@example.com",
+                    password: "NewPassword123!",
+                    confirmPassword: "DifferentPassword123!",
+                }),
+            (err) => err instanceof AuthError && err.status === 422,
+        );
+    });
+
+    it("rejects forgotPassword for an unknown email", async () => {
+        const service = new AuthService(makeFakeAuthRepo());
+        await assert.rejects(
+            () =>
+                service.forgotPassword({
+                    email: "missing@example.com",
+                    password: "NewPassword123!",
+                    confirmPassword: "NewPassword123!",
+                }),
+            (err) => err instanceof AuthError && err.status === 404,
+        );
+    });
+
+    it("updates the password on forgotPassword and lets the user log in with it", async () => {
+        const repo = makeFakeAuthRepo();
+        const service = new AuthService(repo);
+
+        const res = await service.forgotPassword({
+            email: "test1@example.com",
+            password: "NewPassword123!",
+            confirmPassword: "NewPassword123!",
+        });
+        assert.deepEqual(res, { message: "Password updated successfully" });
+
+        await assert.doesNotReject(() =>
+            service.login({ email: "test1@example.com", password: "NewPassword123!" }),
+        );
     });
 
     it("rejects logging in a user without required input", async () => {
@@ -83,9 +135,9 @@ describe("AuthService", () => {
                     email: "",
                     password: "",
                 }),
-                (err) => err instanceof AuthError && err.status === 422,
-        )
-    })
+            (err) => err instanceof AuthError && err.status === 422,
+        );
+    });
 
     it("logs in a user with required input", async () => {
         const service = new AuthService(makeFakeAuthRepo());
