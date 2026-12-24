@@ -1,4 +1,5 @@
 import "dotenv/config";
+import cors from "cors";
 import express from "express";
 import type { ErrorRequestHandler } from "express";
 import mongoose from "mongoose";
@@ -20,9 +21,19 @@ if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI must be set in api/.env");
 }
 
-// Sets up security headers and json middleware
+// Sets up security headers, cors, and json middleware
+const allowedOrigin =
+  process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000";
+
 app.set("trust proxy", 1); // match your real proxy count
 app.use(helmet());
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+  }),
+);
 app.use(express.json({ limit: "10kb" }));
 
 // Sets up the health endpoing

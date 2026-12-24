@@ -8,6 +8,7 @@ import React, {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
@@ -36,9 +37,15 @@ interface ToastItem extends ToastInput {
 }
 
 const ToastContext = createContext<{ toast: (t: ToastInput) => void }>({ toast: () => {} });
+const subscribeMounted = (): (() => void) => () => {};
 
 export function ToastProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
     const { a, s } = useTheme();
+    const mounted = useSyncExternalStore(
+        subscribeMounted,
+        () => true,
+        () => false,
+    );
     const [toasts, setToasts] = useState<ToastItem[]>([]);
     const nextId = useRef<number>(0);
     const timers = useRef(new Map<number, number>());
@@ -82,7 +89,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }): Reac
     return (
         <ToastContext.Provider value={value}>
             {children}
-            {typeof document !== 'undefined' &&
+            {mounted &&
                 createPortal(
                     <MotionConfig reducedMotion="user">
                         <div
