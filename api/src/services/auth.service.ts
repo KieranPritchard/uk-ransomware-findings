@@ -1,21 +1,35 @@
+// services/auth.service.ts
 import { user } from "../types/user.js";
 import { User } from "../models/user.model.js";
+import { AuthToken } from "../models/AuthToken.model.js";
+import { PasswordReset } from "../models/PasswordReset.model.js";
+import { sendMail } from "../lib/mail.js";
+import { isBreached } from "../lib/breached.js";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
-import { AuthToken } from "../models/AuthToken.model.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
+// Stores the reset link lifetime
+const resetLifetimeMs = 30 * 60 * 1000;
+
+// Hashes a token before it is stored or looked up
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
 export class AuthError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly payload: Record<string, unknown>,
-  ) {
-    super(typeof payload.message === "string" ? payload.message : "Auth error");
-  }
+    constructor(
+        public readonly status: number,
+        public readonly payload: Record<string, unknown>,
+    ) {
+        super(typeof payload.message === "string" ? payload.message : "Auth error");
+    }
 }
+
+// Builds a validation error for a single field
+const fieldError = (field: string, message: string) =>
+    new AuthError(422, { errors: { [field]: [message] } });
 
 // Default repository wiring the service to Mongoose models
 export const defaultAuthRepo = {
@@ -23,8 +37,6 @@ export const defaultAuthRepo = {
     createUser: (data: { name: string; email: string; password: string }) => User.create(data),
     getUsers: () => User.find(),
     findUserByEmailWithPassword: (email: string) => User.findOne({ email }).select("+password"),
-    updatePassword: async (email: string, passwordHash: string) =>
-        User.updateOne({ email }, { $set: { password: passwordHash } }),
     findUserById: (id: string) => User.findById(id),
     createToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
         // Creates the authtoken for the current user
@@ -37,6 +49,19 @@ export const defaultAuthRepo = {
     deleteTokenById: async (id: string) => {
         await AuthToken.deleteOne({ _id: id });
     },
+    saveResetToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
+        // Replaces any older reset token for this user
+        await PasswordReset.updateOne({ user: userId }, { tokenHash, expiresAt }, { upsert: true });
+    },
+    consumeResetToken: (tokenHash: string) =>
+        PasswordReset.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
+    updatePasswordById: (id: mongoose.Types.ObjectId, password: string) =>
+        User.findByIdAndUpdate(id, { $set: { password } }),
+    deleteUserTokens: async (userId: mongoose.Types.ObjectId) => {
+        await AuthToken.deleteMany({ user: userId });
+    },
+    sendMail,
+    isBreached,
 };
 
 export type AuthRepo = typeof defaultAuthRepo;
@@ -52,7 +77,7 @@ async function createToken(
     // Creates the authtoken for the current user
     await repo.createToken(
         user._id,
-        createHash("sha256").update(token).digest("hex"),
+        sha256(token),
         new Date(Date.now() + tokenLifetimeMs),
     );
 
@@ -79,7 +104,7 @@ export class AuthService {
         // Checks if the user exists
         const existing = await this.repo.userExists(input.email);
         if (existing) {
-            throw new AuthError(422, { errors: { email: ["That email is already registered"] } });
+            throw fieldError("email", "That email is already registered");
         }
 
         try {
@@ -98,49 +123,64 @@ export class AuthService {
         } catch (error) {
             // Handles the errors
             if (error instanceof mongoose.Error && error.name === "ValidationError") {
-                throw new AuthError(422, { errors: { form: ["Registration details are invalid"] } });
+                throw fieldError("form", "Registration details are invalid");
             }
             if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
-                throw new AuthError(422, { errors: { email: ["That email is already registered"] } });
+                throw fieldError("email", "That email is already registered");
             }
             throw error;
         }
     }
 
+    // Handles the forgotten password request
+    async requestPasswordReset(email: string) {
+        const address = email.trim().toLowerCase();
+
+        // Checks if the user exists, without revealing the answer
+        const user = await this.repo.userExists(address);
+        if (!user) return;
+
+        // Creates the reset token and stores its hash
+        const token = randomBytes(32).toString("hex");
+        await this.repo.saveResetToken(user._id, sha256(token), new Date(Date.now() + resetLifetimeMs));
+
+        // Emails the reset link
+        await this.repo.sendMail(address, "Reset your password",
+            `Reset your password:\n${process.env.APP_URL}/reset-password#token=${token}\n\n` +
+            "This link expires in 30 minutes. If you didn't ask for it, ignore this email.");
+    }
+
     // Handles the forgotten password reset
-    async forgotPassword(input: { email: string; password: string; confirmPassword: string }) {
+    async resetPassword(input: { token: string; password: string; confirmPassword: string }) {
+        const invalidLink = () => fieldError("form", "This link is invalid or expired");
+
         // Checks that the new password matches confirmation
         if (input.password !== input.confirmPassword) {
-            throw new AuthError(422, {
-                errors: { confirmPassword: ["Passwords do not match"] },
-            });
+            throw fieldError("confirmPassword", "Passwords do not match");
+        }
+        // Checks the length (bcrypt ignores anything past 72 bytes)
+        if (input.password.length < 15 || Buffer.byteLength(input.password) > 72) {
+            throw fieldError("password", "Use at least 15 characters and no more than 72 bytes");
+        }
+        // Checks the password against known breaches
+        if (await this.repo.isBreached(input.password)) {
+            throw fieldError("password", "That password has appeared in a breach");
         }
 
-        // Checks if the user exists
-        const existing = await this.repo.userExists(input.email);
-        if (!existing) {
-            throw new AuthError(404, { errors: { email: ["No account found with that email"] } });
-        }
+        // Uses up the token so it only works once
+        const record = await this.repo.consumeResetToken(sha256(input.token));
+        if (!record) throw invalidLink();
 
-        try {
-            // Hashes and updates the user's password
-            const passwordHash = await bcrypt.hash(input.password, 12);
-            const result = await this.repo.updatePassword(input.email, passwordHash);
-            if (result.matchedCount === 0) {
-                throw new AuthError(404, { errors: { email: ["No account found with that email"] } });
-            }
+        // Hashes and updates the user's password
+        const user = await this.repo.updatePasswordById(record.user, await bcrypt.hash(input.password, 12));
+        if (!user) throw invalidLink();
 
-            return { message: "Password updated successfully" };
-        } catch (error) {
-            // Handles the errors
-            if (error instanceof AuthError) {
-                throw error;
-            }
-            if (error instanceof mongoose.Error && error.name === "ValidationError") {
-                throw new AuthError(422, { errors: { form: ["Password details are invalid"] } });
-            }
-            throw error;
-        }
+        // Signs out every session and sends a confirmation
+        await this.repo.deleteUserTokens(record.user);
+        void this.repo.sendMail(user.email, "Your password changed",
+            "If this wasn't you, contact support.").catch(console.error);
+
+        return { message: "Password updated successfully" };
     }
 
     // Handles logging in
@@ -148,9 +188,7 @@ export class AuthService {
         // Finds the user and checks if their password is correct
         const user = await this.repo.findUserByEmailWithPassword(input.email);
         if (!user || !(await bcrypt.compare(input.password, user.password))) {
-            throw new AuthError(422, {
-                errors: { email: ["These credentials do not match our records."] },
-            });
+            throw fieldError("email", "These credentials do not match our records.");
         }
 
         // Creates their token and sets their user to public
