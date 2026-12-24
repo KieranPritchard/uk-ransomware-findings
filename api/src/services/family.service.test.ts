@@ -64,6 +64,20 @@ describe("FamilyService", () => {
         );
     });
 
+    it("rejects creation where there is not input", async () => {
+        const service = new FamilyService(makeFakeFamilyRepo());
+        await assert.rejects(
+            () =>
+                service.create({
+                    snapshotId: "",
+                    victimId: "",
+                    family: "",
+                    count: 0,
+                }),
+            (err) => err instanceof ResourceError && err.status === 404,
+        );
+    })
+
     it("creates and lists a family for a UK victim", async () => {
         const service = new FamilyService(makeFakeFamilyRepo());
         const created = await service.create({
@@ -77,4 +91,69 @@ describe("FamilyService", () => {
         const list = await service.list();
         assert.equal(list.length, 1);
     });
+
+    it("updates an existing family", async () => {
+        const service = new FamilyService(makeFakeFamilyRepo());
+        const created = await service.create({
+            snapshotId: "snap_1",
+            victimId: "vic_uk_1",
+            family: "Lumma",
+            count: 2,
+        });
+
+        const updated = await service.update(created._id.toString(), {
+            snapshotId: "snap_1",
+            victimId: "vic_uk_1",
+            family: "Lumma",
+            count: 3,
+        });
+
+        assert.equal(updated.count, 3);
+    });
+
+    it("Rejects updating a family where there is no input", async () => {
+        const service = new FamilyService(makeFakeFamilyRepo());
+        await assert.rejects(
+            () =>
+                service.update("", {
+                    snapshotId: "",
+                    victimId: "",
+                    family: "",
+                    count: 0,
+                }),
+            (err) => err instanceof ResourceError && err.status === 404,
+        );
+    });
+
+    it("deletes a created record", async () => {
+        const service = new FamilyService(makeFakeFamilyRepo());
+        const created = await service.create({
+            snapshotId: "snap_1",
+            victimId: "vic_uk_1",
+            family: "Lumma",
+            count: 2,
+        });
+
+        const deleted = await service.remove(created._id.toString())
+
+        const list = await service.list();
+        assert.equal(list.length, 0);
+    })
+
+    it("rejects deleting a created record where there is no input", async () => {
+        const service = new FamilyService(makeFakeFamilyRepo());
+
+        const created = await service.create({
+            snapshotId: "snap_1",
+            victimId: "vic_uk_1",
+            family: "Lumma",
+            count: 2,
+        });
+
+        await assert.rejects(
+            () => 
+                service.remove(""),
+            (err) => err instanceof ResourceError && err.status === 404,
+        )
+    })
 });
