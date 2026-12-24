@@ -139,16 +139,6 @@ export class AuthService {
         }
     }
 
-    // !IMPORTANT do not use this function on any of the production routes this is for testing only
-    // Function to list the users
-    async list() {
-        try {
-            return this.repo.getUsers();
-        } catch (error) {
-            throw error
-        }
-    }
-
     // Logs out functions
     async logout(authTokenId?: string) {
         if (!authTokenId) return;
