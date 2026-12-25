@@ -11,6 +11,7 @@ import infostealerSnapshotRoutes from "./routes/infostealerSnapshot.js";
 import victimRoutes from "./routes/victims.js";
 import sectorRoutes from "./routes/sectors.js";
 import helmet from "helmet";
+import { httpLogger } from "./lib/httpLogger.js";
 
 // Creates the express app
 const app = express();
@@ -34,6 +35,7 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "Accept"],
   }),
 );
+app.use(httpLogger);
 app.use(express.json({ limit: "10kb" }));
 
 // Sets up the health endpoing
