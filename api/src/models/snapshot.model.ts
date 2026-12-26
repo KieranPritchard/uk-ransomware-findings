@@ -1,6 +1,9 @@
 import mongoose, { Schema } from "mongoose";
 
+export const CURRENT_INFOSTEALER_SNAPSHOT_SCHEMA_VERSION = 1;
+
 export interface IInfostealerSnapshot {
+  schemaVersion: number;
   victimId: string; // ransomware.live record id (base64 string)
   sourceUpdatedAt: Date; // the API's `infostealer.update` timestamp
   employees: number;
@@ -19,6 +22,11 @@ const count = { type: Number, required: true, default: 0, min: 0 };
 
 const infostealerSnapshotSchema = new Schema<IInfostealerSnapshot>(
   {
+    schemaVersion: {
+      type: Number,
+      default: CURRENT_INFOSTEALER_SNAPSHOT_SCHEMA_VERSION,
+      index: true,
+    },
     victimId: { type: String, required: true, index: true, trim: true },
     sourceUpdatedAt: { type: Date, required: true },
     employees: count,
