@@ -14,6 +14,8 @@ RUN npm prune --omit=dev
 FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=4000
+
+RUN mkdir -p /api/logs && chown node:node /api/logs
 USER node
 
 COPY --from=build --chown=node:node /api/package.json ./package.json

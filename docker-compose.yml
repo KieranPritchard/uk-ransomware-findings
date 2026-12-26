@@ -30,6 +30,13 @@ services:
     env_file:
       - path: ./api/.env
         required: false
+    volumes:
+      - api_logs:/api/logs
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     depends_on:
       mongo:
         condition: service_healthy
@@ -52,3 +59,4 @@ services:
 
 volumes:
   mongo_data:
+  api_logs:
