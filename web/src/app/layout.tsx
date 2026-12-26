@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import AuthProviders from "@/components/AuthProviders";
+import AuthProviders from "@/context/AuthProviders";
 import { ThemeProvider, ThemeScript } from "@/theme/ThemeProvider";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
