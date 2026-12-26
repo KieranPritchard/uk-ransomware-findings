@@ -72,6 +72,21 @@ export const authController = {
         }
     },
 
+    // Returns a portable copy of the signed-in user's account data
+    async exportAccount(req: Request, res: Response, next: NextFunction) {
+        try {
+            const data = await authService.exportAccount(req.userId);
+            res.setHeader("Content-Disposition", 'attachment; filename="account-data.json"');
+            return res.json(data);
+        } catch (err) {
+            if (err instanceof AuthError) {
+                req.log.warn({ reason: "auth_rejected", status: err.status }, "account export rejected");
+                return res.status(err.status).json(err.payload);
+            }
+            return next(err);
+        }
+    },
+
     // Handles logging out
     async logout(req: Request, res: Response, next: NextFunction) {
         try {

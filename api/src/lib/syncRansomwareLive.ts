@@ -3,7 +3,9 @@ import { InfostealerFamily } from "../models/family.model.js";
 import { InfostealerSnapshot } from "../models/snapshot.model.js";
 import { Group } from "../models/group.model.js";
 import { Sector } from "../models/sector.model.js";
-import { Victim, type IVictim } from "../models/victim.model.js";
+import { CURRENT_VICTIM_SCHEMA_VERSION, Victim, type IVictim } from "../models/victim.model.js";
+
+const REQUEST_TIMEOUT_MS = 60_000;
 
 const infostealerSchema = z.object({
   update: z.string().nullable().optional(),
@@ -32,9 +34,10 @@ const sourceVictimSchema = z.object({
   infostealer: z.union([infostealerSchema, z.string(), z.null()]).optional(),
 }).passthrough();
 
+// Only the outer shape is checked here; each record is validated on its own.
 const responseSchema = z.union([
-  z.array(sourceVictimSchema),
-  z.object({ victims: z.array(sourceVictimSchema) }),
+  z.array(z.unknown()),
+  z.object({ victims: z.array(z.unknown()) }),
 ]);
 
 type SourceVictim = z.infer<typeof sourceVictimSchema>;
@@ -61,7 +64,8 @@ function parseDate(value: string | null | undefined, field: string, victim: stri
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`Invalid ${field} date for ransomware.live victim "${victim}": ${value}`);
+    console.warn(`Invalid ${field} date for ransomware.live victim "${victim}": ${value}`);
+    return undefined;
   }
   return date;
 }
@@ -76,8 +80,29 @@ function getSourceId(source: SourceVictim): string {
   return source.id ?? Buffer.from(`${source.victim}@${source.group}`).toString("base64");
 }
 
+function parseRecords(records: unknown[]): SourceVictim[] {
+  const valid: SourceVictim[] = [];
+
+  records.forEach((record, index) => {
+    const result = sourceVictimSchema.safeParse(record);
+    if (result.success) {
+      valid.push(result.data);
+    } else {
+      console.warn(`Skipped invalid ransomware.live record ${index}: ${result.error.message}`);
+    }
+  });
+
+  // Every record failing suggests the API format has changed.
+  if (records.length > 0 && valid.length === 0) {
+    throw new Error("Unexpected ransomware.live response: no valid victim records");
+  }
+
+  return valid;
+}
+
 function toVictimDocument(source: SourceVictim): IVictim {
   const document: IVictim = {
+    schemaVersion: CURRENT_VICTIM_SCHEMA_VERSION,
     sourceId: getSourceId(source),
     name: source.victim,
     group: source.group,
@@ -145,18 +170,7 @@ function uniqueNames(values: Array<string | null | undefined>): string[] {
   return [...names.values()];
 }
 
-export async function syncRansomwareLiveData(): Promise<{
-  victims: number;
-  groups: number;
-  sectors: number;
-  snapshots: number;
-  familyRecords: number;
-  deletedNonUk: number;
-  deletedSnapshots: number;
-  deletedFamilyRecords: number;
-  deletedGroups: number;
-  deletedSectors: number;
-}> {
+async function fetchVictims(): Promise<SourceVictim[]> {
   const apiKey = process.env.RANSOMWARE_LIVE_API_KEY?.trim();
   if (!apiKey) {
     throw new Error("RANSOMWARE_LIVE_API_KEY must be configured to use the ransomware.live API");
@@ -167,12 +181,13 @@ export async function syncRansomwareLiveData(): Promise<{
   ).replace(/\/+$/, "");
   const url = new URL(`${baseUrl}/victims/`);
   url.searchParams.set("country", "GB");
+
   const response = await fetch(url, {
     headers: {
       Accept: "application/json",
       "X-API-KEY": apiKey,
     },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -184,104 +199,95 @@ export async function syncRansomwareLiveData(): Promise<{
     throw new Error(`Unexpected ransomware.live response: ${parsed.error.message}`);
   }
 
-  const responseVictims = Array.isArray(parsed.data) ? parsed.data : parsed.data.victims;
-  const sourceVictims = responseVictims.filter((victim) => normalizeCountry(victim.country) === "GB");
-  if (sourceVictims.length !== responseVictims.length) {
+  const records = Array.isArray(parsed.data) ? parsed.data : parsed.data.victims;
+  const validVictims = parseRecords(records);
+  const ukVictims = validVictims.filter((victim) => normalizeCountry(victim.country) === "GB");
+
+  if (ukVictims.length !== validVictims.length) {
     console.warn(
-      `Ignored ${responseVictims.length - sourceVictims.length} ransomware.live records without a UK country code`,
+      `Ignored ${validVictims.length - ukVictims.length} ransomware.live records without a UK country code`,
     );
   }
 
-  const victims = sourceVictims.map(toVictimDocument);
-  const groups = uniqueNames(sourceVictims.map((victim) => victim.group));
-  const sectors = uniqueNames(sourceVictims.map((victim) => victim.activity));
-  const snapshots = sourceVictims
-    .map(toInfostealerSnapshot)
-    .filter((snapshot): snapshot is ImportedSnapshot => snapshot !== undefined);
+  return ukVictims;
+}
 
-  if (victims.length > 0) {
-    await Victim.bulkWrite(
-      victims.map((victim) => ({
-        updateOne: {
-          filter: { sourceId: victim.sourceId },
-          update: { $set: victim },
-          upsert: true,
+/** Saves snapshots and their family counts. Returns the number of family records written. */
+async function saveSnapshots(snapshots: ImportedSnapshot[]): Promise<number> {
+  if (snapshots.length === 0) return 0;
+
+  await InfostealerSnapshot.bulkWrite(
+    snapshots.map((snapshot) => ({
+      updateOne: {
+        filter: {
+          victimId: snapshot.victimId,
+          sourceUpdatedAt: snapshot.sourceUpdatedAt,
         },
-      })),
-    );
-  }
+        update: { $set: snapshot },
+        upsert: true,
+      },
+    })),
+  );
 
-  if (snapshots.length > 0) {
-    await InfostealerSnapshot.bulkWrite(
-      snapshots.map((snapshot) => ({
-        updateOne: {
-          filter: {
-            victimId: snapshot.victimId,
-            sourceUpdatedAt: snapshot.sourceUpdatedAt,
-          },
-          update: { $set: snapshot },
-          upsert: true,
+  const storedSnapshots = await InfostealerSnapshot.find({
+    $or: snapshots.map(({ victimId, sourceUpdatedAt }) => ({ victimId, sourceUpdatedAt })),
+  }).select("_id victimId sourceUpdatedAt").lean();
+  const snapshotIds = new Map(
+    storedSnapshots.map((snapshot) => [
+      snapshotKey(snapshot.victimId, snapshot.sourceUpdatedAt),
+      snapshot._id,
+    ]),
+  );
+
+  const familyOperations = [];
+  let familyRecords = 0;
+
+  for (const snapshot of snapshots) {
+    const snapshotId = snapshotIds.get(snapshotKey(snapshot.victimId, snapshot.sourceUpdatedAt));
+    if (!snapshotId) {
+      throw new Error(`Could not resolve stored snapshot for victim ${snapshot.victimId}`);
+    }
+
+    const families = Object.entries(snapshot.stealerStats).filter(([, count]) => count > 0);
+    familyOperations.push({
+      deleteMany: {
+        filter: {
+          snapshotId,
+          family: { $nin: families.map(([family]) => family) },
         },
-      })),
-    );
+      },
+    });
 
-    const storedSnapshots = await InfostealerSnapshot.find({
-      $or: snapshots.map(({ victimId, sourceUpdatedAt }) => ({ victimId, sourceUpdatedAt })),
-    }).select("_id victimId sourceUpdatedAt").lean();
-    const snapshotIds = new Map(
-      storedSnapshots.map((snapshot) => [
-        snapshotKey(snapshot.victimId, snapshot.sourceUpdatedAt),
-        snapshot._id,
-      ]),
-    );
-    const familyOperations = [];
-    let familyRecords = 0;
-
-    for (const snapshot of snapshots) {
-      const snapshotId = snapshotIds.get(snapshotKey(snapshot.victimId, snapshot.sourceUpdatedAt));
-      if (!snapshotId) {
-        throw new Error(`Could not resolve stored snapshot for victim ${snapshot.victimId}`);
-      }
-
-      const families = Object.entries(snapshot.stealerStats).filter(([, count]) => count > 0);
+    for (const [family, count] of families) {
       familyOperations.push({
-        deleteMany: {
-          filter: {
-            snapshotId,
-            family: { $nin: families.map(([family]) => family) },
+        updateOne: {
+          filter: { snapshotId, family },
+          update: {
+            $set: {
+              snapshotId,
+              victimId: snapshot.victimId,
+              family,
+              count,
+              sourceUpdatedAt: snapshot.sourceUpdatedAt,
+            },
           },
+          upsert: true,
         },
       });
-
-      for (const [family, count] of families) {
-        familyOperations.push({
-          updateOne: {
-            filter: { snapshotId, family },
-            update: {
-              $set: {
-                snapshotId,
-                victimId: snapshot.victimId,
-                family,
-                count,
-                sourceUpdatedAt: snapshot.sourceUpdatedAt,
-              },
-            },
-            upsert: true,
-          },
-        });
-        familyRecords += 1;
-      }
-    }
-
-    if (familyOperations.length > 0) {
-      await InfostealerFamily.bulkWrite(familyOperations);
-    }
-
-    if (snapshots.length > 0 && familyRecords === 0) {
-      console.warn("Imported infostealer snapshots contained no positive family counts");
+      familyRecords += 1;
     }
   }
 
+  await InfostealerFamily.bulkWrite(familyOperations);
+
+  if (familyRecords === 0) {
+    console.warn("Imported infostealer snapshots contained no positive family counts");
+  }
+
+  return familyRecords;
+}
+
+async function saveNames(groups: string[], sectors: string[]): Promise<void> {
   if (groups.length > 0) {
     await Group.bulkWrite(
       groups.map((name) => ({
@@ -305,7 +311,10 @@ export async function syncRansomwareLiveData(): Promise<{
       })),
     );
   }
+}
 
+/** Removes non-UK data, then any groups and sectors no stored victim uses. */
+async function cleanUp() {
   await Victim.updateMany(
     {
       sourceId: { $exists: true },
@@ -313,10 +322,12 @@ export async function syncRansomwareLiveData(): Promise<{
     },
     { $set: { country: "GB" } },
   );
+
   const nonUkVictimIds = await Victim.distinct("sourceId", {
     sourceId: { $exists: true },
     country: { $ne: "GB" },
   });
+
   let deletedSnapshots = 0;
   let deletedFamilyRecords = 0;
   if (nonUkVictimIds.length > 0) {
@@ -328,30 +339,72 @@ export async function syncRansomwareLiveData(): Promise<{
     deletedSnapshots = snapshotsResult.deletedCount;
   }
 
-  const deletedNonUk = await Victim.deleteMany({
+  const victimsResult = await Victim.deleteMany({
     sourceId: { $exists: true },
     country: { $ne: "GB" },
   });
-  const deletedGroups = groups.length > 0
-    ? (await Group.deleteMany({ name: { $nin: groups } })).deletedCount
-    : 0;
-  const deletedSectors = sectors.length > 0
-    ? (await Sector.deleteMany({ name: { $nin: sectors } })).deletedCount
-    : 0;
+
+  const [storedGroups, storedSectors] = await Promise.all([
+    Victim.distinct("group"),
+    Victim.distinct("sector"),
+  ]);
+  const [groupsResult, sectorsResult] = await Promise.all([
+    Group.deleteMany({ name: { $nin: storedGroups } }),
+    Sector.deleteMany({ name: { $nin: storedSectors } }),
+  ]);
+
+  return {
+    deletedNonUk: victimsResult.deletedCount,
+    deletedSnapshots,
+    deletedFamilyRecords,
+    deletedGroups: groupsResult.deletedCount,
+    deletedSectors: sectorsResult.deletedCount,
+  };
+}
+
+export async function syncRansomwareLiveData(): Promise<{
+  victims: number;
+  groups: number;
+  sectors: number;
+  snapshots: number;
+  familyRecords: number;
+  deletedNonUk: number;
+  deletedSnapshots: number;
+  deletedFamilyRecords: number;
+  deletedGroups: number;
+  deletedSectors: number;
+}> {
+  const sourceVictims = await fetchVictims();
+
+  const victims = sourceVictims.map(toVictimDocument);
+  const groups = uniqueNames(sourceVictims.map((victim) => victim.group));
+  const sectors = uniqueNames(sourceVictims.map((victim) => victim.activity));
+  const snapshots = sourceVictims
+    .map(toInfostealerSnapshot)
+    .filter((snapshot): snapshot is ImportedSnapshot => snapshot !== undefined);
+
+  if (victims.length > 0) {
+    await Victim.bulkWrite(
+      victims.map((victim) => ({
+        updateOne: {
+          filter: { sourceId: victim.sourceId },
+          update: { $set: victim },
+          upsert: true,
+        },
+      })),
+    );
+  }
+
+  const familyRecords = await saveSnapshots(snapshots);
+  await saveNames(groups, sectors);
+  const deleted = await cleanUp();
 
   return {
     victims: victims.length,
     groups: groups.length,
     sectors: sectors.length,
     snapshots: snapshots.length,
-    familyRecords: snapshots.reduce(
-      (total, snapshot) => total + Object.values(snapshot.stealerStats).filter((count) => count > 0).length,
-      0,
-    ),
-    deletedNonUk: deletedNonUk.deletedCount,
-    deletedSnapshots,
-    deletedFamilyRecords,
-    deletedGroups,
-    deletedSectors,
+    familyRecords,
+    ...deleted,
   };
 }

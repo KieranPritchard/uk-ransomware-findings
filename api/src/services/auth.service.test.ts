@@ -54,6 +54,16 @@ function makeFakeAuthRepo(): FakeAuthRepo {
             }
             return (users.get(id) ?? null) as never;
         },
+        findUserByIdWithPassword: (id) => {
+            if (id === "invalid-id") {
+                throw new mongoose.Error.CastError("ObjectId", id, "_id");
+            }
+            return (users.get(id) ?? null) as never;
+        },
+        deleteResetTokensByUserId: async () => {},
+        deleteUserById: async (id) => {
+            users.delete(String(id));
+        },
         createToken: async () => {},
         deleteTokenById: async (id) => {
             deletedTokenIds.push(id);
@@ -151,6 +161,19 @@ describe("AuthService", () => {
         await assert.doesNotReject(() =>
             service.login({ email: "test1@example.com", password: "Password123!" }),
         );
+    });
+
+    it("exports the public account without a password", async () => {
+        const service = new AuthService(makeFakeAuthRepo());
+        const data = await service.exportAccount("user_1");
+
+        assert.equal(typeof data.exportedAt, "string");
+        assert.deepEqual(data.account, {
+            id: "user_1",
+            name: "test_user_1",
+            email: "test1@example.com",
+        });
+        assert.equal("password" in data.account, false);
     });
 
     it("returns public user details from me", async () => {

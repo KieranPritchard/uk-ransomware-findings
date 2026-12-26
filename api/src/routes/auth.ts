@@ -45,6 +45,9 @@ router.post("/reset-password", ipLimit, authController.resetPassword);
 // Route to handle getting the user data
 router.get("/me", requireAuth, authController.me);
 
+// Portable copy of the signed-in user's account data
+router.get("/account/export", requireAuth, authController.exportAccount);
+
 // Route to handle log outs
 router.post("/logout", requireAuth, authController.logout);
 

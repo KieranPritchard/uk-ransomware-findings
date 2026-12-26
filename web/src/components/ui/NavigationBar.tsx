@@ -10,12 +10,13 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     type LucideIcon,
-    Home,
-    Group,
+    House,
+    Shield,
     ChartPie,
-    User,
-    Users,
-    Camera,
+    Building,
+    Bug,
+    Database,
+    CircleUser,
     Sun,
     Moon,
     Monitor,
@@ -35,12 +36,13 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: LucideIcon }[] = [
 ];
 
 const defaultNavItems: NavItem[] = [
-    { path: '/home', label: 'Home', icon: Home },
-    { path: '/groups', label: 'Groups', icon: Group },
+    { path: '/home', label: 'Home', icon: House },
+    { path: '/groups', label: 'Groups', icon: Shield },
     { path: '/sectors', label: 'Sectors', icon: ChartPie },
-    { path: '/victims', label: 'Victims', icon: User },
-    { path: '/families', label: 'Families', icon: Users },
-    { path: '/snapshots', label: 'Snapshots', icon: Camera },
+    { path: '/victims', label: 'Victims', icon: Building },
+    { path: '/families', label: 'Families', icon: Bug },
+    { path: '/snapshots', label: 'Snapshots', icon: Database },
+    { path: '/user', label: 'Account', icon: CircleUser },
 ];
 
 interface NavigationBarProps {

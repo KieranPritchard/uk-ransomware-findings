@@ -3,12 +3,9 @@
 import type { ReactNode } from "react";
 import { AuthProvider, type AuthAdapter } from "@/context/AuthContext";
 import { api } from "@/lib/api";
+import type { AccountUser } from "@/lib/api/account";
 
-type User = {
-  id: string;
-  name: string;
-  email: string;
-};
+type User = AccountUser;
 
 type AuthResponse = {
   user: User;

@@ -98,12 +98,24 @@ async function createToken(
     return token;
 }
 
-// Creates the public use object
-const publicUser = (user: Pick<user, "id" | "name" | "email">) => ({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-});
+const toIso = (value: Date | string | undefined): string | undefined => {
+    if (!value) return undefined;
+    const date = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};
+
+// Creates the public user object. Password hashes are never included.
+const publicUser = (record: Pick<user, "id" | "name" | "email" | "createdAt" | "updatedAt">) => {
+    const createdAt = toIso(record.createdAt);
+    const updatedAt = toIso(record.updatedAt);
+    return {
+        id: record.id,
+        name: record.name,
+        email: record.email,
+        ...(createdAt ? { createdAt } : {}),
+        ...(updatedAt ? { updatedAt } : {}),
+    };
+};
 
 export class AuthService {
     private readonly repo: AuthRepo;
@@ -207,6 +219,15 @@ export class AuthService {
         // Creates their token and sets their user to public
         const token = await createToken(user._id, this.repo);
         return { user: publicUser(user), token };
+    }
+
+    // Portable copy of the account data we hold (UK GDPR Arts. 15 and 20)
+    async exportAccount(userId?: string) {
+        const account = await this.me(userId);
+        return {
+            exportedAt: new Date().toISOString(),
+            account,
+        };
     }
 
     // Gets the user data
