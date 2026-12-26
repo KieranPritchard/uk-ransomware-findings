@@ -21,7 +21,7 @@ defaults:
     working-directory: api
 
 jobs:
-  unit-and-typecheck:
+  typecheck-and-lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,13 +31,18 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: api/package-lock.json
-
+      
       - run: npm ci
+      - run: npx eslint .
       - run: npm run typecheck
+  unit:
+    needs: typecheck-and-lint
+    runs-on: ubuntu-latest
+    steps:
       - run: npm run test:unit
 
   integration:
-    needs: unit-and-typecheck
+    needs: unit
     runs-on: ubuntu-latest
     services:
       mongodb:
