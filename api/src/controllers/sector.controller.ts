@@ -43,9 +43,12 @@ export const sectorController = {
 
         try {
             const sector = await sectorService.create(result.data);
+
+            request.log.info({ sectorId: sector.id }, "sector created");
             return response.status(201).json({ sector });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ status: error.status }, "sector creation rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -66,9 +69,12 @@ export const sectorController = {
 
         try {
             const sector = await sectorService.update(id, result.data);
+
+            request.log.info({ sectorId: id }, "sector updated");
             return response.status(200).json({ sector });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ sectorId: id, status: error.status }, "sector update rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -84,9 +90,12 @@ export const sectorController = {
 
         try {
             await sectorService.remove(id);
+
+            request.log.info({ sectorId: id }, "sector deleted");
             return response.sendStatus(204);
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ sectorId: id, status: error.status }, "sector deletion rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);

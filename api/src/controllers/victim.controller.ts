@@ -44,9 +44,12 @@ export const victimController = {
 
         try {
             const victim = await victimService.create(result.data);
+
+            request.log.info({ victimId: victim.id }, "victim created");
             return response.status(201).json({ victim });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ status: error.status }, "victim creation rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -67,9 +70,12 @@ export const victimController = {
 
         try {
             const victim = await victimService.update(id, result.data);
+
+            request.log.info({ victimId: id }, "victim updated");
             return response.status(200).json({ victim });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ victimId: id, status: error.status }, "victim update rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -85,9 +91,12 @@ export const victimController = {
 
         try {
             await victimService.remove(id);
+
+            request.log.info({ victimId: id }, "victim deleted");
             return response.sendStatus(204);
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ victimId: id, status: error.status }, "victim deletion rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);

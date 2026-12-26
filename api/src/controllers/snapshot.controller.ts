@@ -1,4 +1,3 @@
-// src/controllers/snapshot.controller.ts
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { snapshotSchema } from "../schema/snapshot.schema.js";

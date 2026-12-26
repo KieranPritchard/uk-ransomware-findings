@@ -18,10 +18,14 @@ export const authController = {
         try {
             // Calls the register command and returns a response
             const result = await authService.register(parsed.data);
+            
+            req.log.info({ userId: result.user.id }, 'user registered');
             return res.status(201).json(result);
         } catch (err) {
             // Handles any errors
             if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            
+            req.log.warn({ error: err }, 'registration rejected');
             return next(err);
         }
     },
@@ -39,9 +43,14 @@ export const authController = {
         try {
             // Gets the result
             const result = await authService.login(parsed.data);
+            
+            req.log.info({ userId: result.user.id }, 'user logged in');
             return res.json(result);
         } catch (err) {
-            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            if (err instanceof AuthError) {
+                req.log.warn({ reason: 'auth_rejected', status: err.status }, 'login failed'); 
+                return res.status(err.status).json(err.payload);
+            }
             return next(err);
         }
     },
@@ -54,7 +63,10 @@ export const authController = {
             return res.json(profile);
         } catch (err) {
             // Checks for errors
-            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            if (err instanceof AuthError) {
+                req.log.warn({ reason: 'auth_rejected', status: err.status }, 'session token expired'); 
+                return res.status(err.status).json(err.payload);
+            }
             return next(err);
         }
     },
@@ -63,6 +75,8 @@ export const authController = {
     async logout(req: Request, res: Response, next: NextFunction) {
         try {
             await authService.logout(req.authTokenId);
+
+            req.log.info({ tokenId: req.authTokenId }, 'user logged out');
             return res.sendStatus(204);
         } catch (err) {
             return next(err);
@@ -78,7 +92,11 @@ export const authController = {
 
         // Sends the same reply before looking up the account
         res.json({ message: "If that account exists, we've sent a reset link." });
-        void authService.requestPasswordReset(parsed.data.email).catch(console.error);
+        req.log.info('password reset requested');
+
+        void authService.requestPasswordReset(parsed.data.email).catch((err) => {
+            req.log.error({ err }, 'password reset request failed');
+        });
     },
 
     // Handles setting the new password
@@ -89,9 +107,16 @@ export const authController = {
         }
 
         try {
-            return res.json(await authService.resetPassword(parsed.data));
+            const result = await authService.resetPassword(parsed.data);
+
+            req.log.info('password reset completed');
+            return res.json(result);
         } catch (err) {
-            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            if (err instanceof AuthError) {
+                req.log.warn({ status: err.status }, 'password reset rejected');
+                return res.status(err.status).json(err.payload);
+            }
+
             return next(err);
         }
     },

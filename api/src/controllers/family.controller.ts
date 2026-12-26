@@ -1,4 +1,3 @@
-// src/controllers/family.controller.ts
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { familySchema } from "../schema/family.schema.js";
@@ -7,15 +6,15 @@ import { ResourceError } from "../services/resource.error.js";
 import { familyService } from "../services/family.service.js";
 
 export const familyController = {
-  // Handles getting all of the families
-  async list(_request: Request, response: Response, next: NextFunction) {
-    try {
-      const family = await familyService.list();
-      return response.status(200).json({ family });
-    } catch (error) {
-      return next(error);
-    }
-  },
+    // Handles getting all of the families
+    async list(_request: Request, response: Response, next: NextFunction) {
+        try {
+            const family = await familyService.list();
+            return response.status(200).json({ family });
+        } catch (error) {
+            return next(error);
+        }
+    },
 
     // Handles getting one family
     async getById(request: Request, response: Response, next: NextFunction) {
@@ -44,9 +43,12 @@ export const familyController = {
 
         try {
             const family = await familyService.create(result.data);
+
+            request.log.info({ familyId: family.id }, "family created");
             return response.status(201).json({ family });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ status: error.status }, "family creation rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -67,12 +69,15 @@ export const familyController = {
 
         try {
             const family = await familyService.update(id, result.data);
+
+            request.log.info({ familyId: id }, "family updated");
             return response.status(200).json({ family });
         } catch (error) {
-        if (error instanceof ResourceError) {
-            return response.status(error.status).json(error.payload);
-        }
-        return next(error);
+            if (error instanceof ResourceError) {
+                request.log.warn({ familyId: id, status: error.status }, "family update rejected");
+                return response.status(error.status).json(error.payload);
+            }
+            return next(error);
         }
     },
 
@@ -85,9 +90,12 @@ export const familyController = {
 
         try {
             await familyService.remove(id);
+
+            request.log.info({ familyId: id }, "family deleted");
             return response.sendStatus(204);
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ familyId: id, status: error.status }, "family deletion rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);

@@ -1,4 +1,3 @@
-// src/controllers/group.controller.ts
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { groupSchema } from "../schema/group.schema.js";
@@ -39,15 +38,18 @@ export const groupController = {
     // Handles adding a group
     async create(request: Request, response: Response, next: NextFunction) {
         const result = groupSchema.safeParse(request.body ?? {});
-            if (!result.success) {
+        if (!result.success) {
             return response.status(422).json({ errors: formatZodErrors(result.error) });
         }
 
         try {
             const group = await groupService.create(result.data);
+
+            request.log.info({ groupId: group.id }, "group created");
             return response.status(201).json({ group });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ status: error.status }, "group creation rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -68,9 +70,12 @@ export const groupController = {
 
         try {
             const group = await groupService.update(id, result.data);
+
+            request.log.info({ groupId: id }, "group updated");
             return response.status(200).json({ group });
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ groupId: id, status: error.status }, "group update rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
@@ -86,9 +91,12 @@ export const groupController = {
 
         try {
             await groupService.remove(id);
+
+            request.log.info({ groupId: id }, "group deleted");
             return response.sendStatus(204);
         } catch (error) {
             if (error instanceof ResourceError) {
+                request.log.warn({ groupId: id, status: error.status }, "group deletion rejected");
                 return response.status(error.status).json(error.payload);
             }
             return next(error);
