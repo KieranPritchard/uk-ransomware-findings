@@ -92,18 +92,15 @@ export class GroupService {
 
     // Deletes a group
     async remove(id: string) {
-        if (!id.trim) {
+        if (!id.trim()) {
             throw new ResourceError(422, { errors: { form: ["Group details are invalid"] } });
         }
-        try{
-            const deletedGroup = await this.repo.deleteGroupById(id);
-            if (!deletedGroup) {
-                throw new ResourceError(404, { errors: { id: ["Group not found"] } });
-            }
-        } catch (error) {
-            throw error;
+        const deletedGroup = await this.repo.deleteGroupById(id);
+        if (!deletedGroup) {
+            throw new ResourceError(404, { errors: { id: ["Group not found"] } });
         }
     }
+
 }
 
 export const groupService = new GroupService();
