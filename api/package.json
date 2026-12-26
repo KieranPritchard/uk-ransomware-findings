@@ -36,10 +36,12 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "globals": "^17.15.1",
     "jiti": "^2.7.0",
     "pino-pretty": "^13.2.0",
     "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.77.0"
   }
 }
