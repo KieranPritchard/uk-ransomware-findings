@@ -31,10 +31,11 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: api/package-lock.json
-      
+
       - run: npm ci
       - run: npx eslint .
       - run: npm run typecheck
+
   unit:
     needs: typecheck-and-lint
     runs-on: ubuntu-latest
