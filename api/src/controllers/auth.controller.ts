@@ -4,6 +4,7 @@ import { loginSchema } from "../schema/login.schema.js";
 import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { AuthError, authService } from "../services/auth.service.js";
 import { forgotPasswordSchema, resetPasswordSchema } from "../schema/passwordReset.schema.js";
+import { deleteAccountSchema } from "../schema/deleteAccount.schema.js";
 
 // Controller to handle the auth functions
 export const authController = {
@@ -120,4 +121,24 @@ export const authController = {
             return next(err);
         }
     },
+
+    async deleteAccount(req: Request, res: Response, next: NextFunction) {
+        const parsed = deleteAccountSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            return res.status(422).json({ errors: formatZodErrors(parsed.error) });
+        }
+
+        try {
+            await authService.deleteAccount(req.userId, parsed.data.password);
+
+            req.log.info({ userId: req.userId }, "user account deleted");
+            return res.sendStatus(204);
+        } catch (err) {
+            if (err instanceof AuthError) {
+                req.log.warn({ reason: "auth_rejected", status: err.status }, "account deletion rejected");
+                return res.status(err.status).json(err.payload);
+            }
+            return next(err);
+        }
+    }
 };

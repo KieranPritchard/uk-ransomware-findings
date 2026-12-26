@@ -22,6 +22,14 @@ const emailLimit = rateLimit({
 // Limits failed login attempts per ip address
 const loginLimit = rateLimit({ windowMs, limit: 10, skipSuccessfulRequests: true });
 
+// Limits failed account-deletion attempts per authenticated user
+const deleteAccountLimiter = rateLimit({
+    windowMs,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => req.userId ?? req.ip ?? "anonymous",
+});
+
 // Handles the register requests
 router.post("/register", authController.register);
 
@@ -39,5 +47,8 @@ router.get("/me", requireAuth, authController.me);
 
 // Route to handle log outs
 router.post("/logout", requireAuth, authController.logout);
+
+// Route to permanently delete the authenticated user's account (UK GDPR Art. 17)
+router.delete("/account", requireAuth, deleteAccountLimiter, authController.deleteAccount);
 
 export default router;

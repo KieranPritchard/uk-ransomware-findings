@@ -60,6 +60,19 @@ export const defaultAuthRepo = {
     deleteUserTokens: async (userId: mongoose.Types.ObjectId) => {
         await AuthToken.deleteMany({ user: userId });
     },
+    findUserByIdWithPassword: (id: string) => User.findById(id).select("+password"),
+    deleteResetTokensByUserId: async (
+        userId: mongoose.Types.ObjectId,
+        session?: mongoose.ClientSession,
+    ) => {
+        await PasswordReset.deleteMany({ user: userId }, { session });
+    },
+    deleteUserById: async (
+        id: mongoose.Types.ObjectId,
+        session?: mongoose.ClientSession,
+    ) => {
+        await User.findByIdAndDelete(id, { session });
+    },
     sendMail,
     isBreached,
 };
@@ -219,6 +232,54 @@ export class AuthService {
     async logout(authTokenId?: string) {
         if (!authTokenId) return;
         await this.repo.deleteTokenById(authTokenId);
+    }
+
+    // Deletes the account
+    async deleteAccount(userId: string | undefined, password: string) {
+        if (!userId) throw new AuthError(401, { message: "Unauthenticated" });
+
+        let user;
+        try {
+            user = await this.repo.findUserByIdWithPassword(userId);
+        } catch (error) {
+            if (error instanceof mongoose.Error.CastError) {
+                throw new AuthError(401, { message: "Unauthenticated" });
+            }
+            throw error;
+        }
+
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            throw fieldError("password", "Password is incorrect.");
+        }
+
+        const objectId = user._id as mongoose.Types.ObjectId;
+        const email = user.email;
+
+        const session = await mongoose.startSession();
+        try {
+            await session.withTransaction(async () => {
+                // 1. Revoke active sessions and pending reset tokens
+                await this.repo.deleteUserTokens(objectId);
+                await this.repo.deleteResetTokensByUserId(objectId, session);
+
+                // 2. Clean up or anonymise domain records (invoices, audit logs, uploads)
+                //    before removing the user record.
+
+                // 3. Delete the user document
+                await this.repo.deleteUserById(objectId, session);
+            });
+        } finally {
+            await session.endSession();
+        }
+
+        // 4. Send erasure confirmation outside the DB transaction
+        void this.repo
+            .sendMail(
+                email,
+                "Your account has been deleted",
+                "Your account and associated session tokens have been permanently removed.",
+            )
+            .catch(console.error);
     }
 }
 
