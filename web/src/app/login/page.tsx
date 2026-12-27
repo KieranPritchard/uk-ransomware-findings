@@ -36,15 +36,15 @@ export default function LoginPage({
         if (!loading && user) router.replace(redirectTo);
     }, [loading, redirectTo, router, user]);
 
-    // Displays a loading screen
-    if (user) {
+    // Wait for session restoration before exposing the sign-in form.
+    if (loading || user) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
-                <div role="status" className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+            <AuthPageLayout>
+                <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-sm text-slate-600 dark:text-slate-300">
                     <Spinner />
-                    <span>Redirecting…</span>
+                    <span>Please wait…</span>
                 </div>
-            </main>
+            </AuthPageLayout>
         );
     }
 
