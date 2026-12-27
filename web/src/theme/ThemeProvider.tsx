@@ -123,9 +123,11 @@ export function ThemeProvider({
   const resolvedTheme: ResolvedTheme =
     themeMode === 'system' ? systemTheme : themeMode;
 
+  // Applies the theme from the browser, not the server snapshot
   useEffect(() => {
-    applyThemeClass(resolvedTheme);
-  }, [resolvedTheme]);
+    const mode = readStoredThemeMode(defaultThemeMode);
+    applyThemeClass(mode === 'system' ? getSystemTheme() : mode);
+  }, [resolvedTheme, defaultThemeMode]);
 
   const setThemeMode = useCallback((mode: ThemeMode): void => {
     memoryThemeMode = mode;

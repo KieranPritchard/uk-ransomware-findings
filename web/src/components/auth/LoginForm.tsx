@@ -50,8 +50,8 @@ export default function LoginForm({
     return (
         <form onSubmit={onSubmit} className="space-y-4">
             <div className="mb-6">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Sign in</h1>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">Sign in</h1>
+                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                     Enter your credentials to access your account.
                 </p>
             </div>
@@ -85,7 +85,7 @@ export default function LoginForm({
                 {submitting ? 'Signing in…' : 'Sign in'}
             </Button>
 
-            <p className="border-t border-slate-100 pt-3 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
+            <p className="border-t border-gray-100 pt-3 text-center text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
                 Don&apos;t have an account?{' '}
                 <Link
                     href={registerHref}

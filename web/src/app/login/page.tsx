@@ -40,7 +40,7 @@ export default function LoginPage({
     if (loading || user) {
         return (
             <AuthPageLayout>
-                <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+                <div role="status" className="flex min-h-40 items-center justify-center gap-3 text-sm text-gray-600 dark:text-gray-300">
                     <Spinner />
                     <span>Please wait…</span>
                 </div>
