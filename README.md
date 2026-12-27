@@ -1,39 +1,74 @@
 # UK Ransomware Findings
 
-A UK-focused ransomware findings dashboard built with Next.js, Express,
-MongoDB, and Mongoose. It imports victim and infostealer data from the
-[ransomware.live Pro API](https://api-pro.ransomware.live/docs), then serves
-the stored data to the dashboard.
+![GitHub Created At](https://img.shields.io/github/created-at/KieranPritchard/UK-Ransomware-Findings) ![GitHub License](https://img.shields.io/github/license/KieranPritchard/UK-Ransomware-Findings) ![GitHub commit activity](https://img.shields.io/github/commit-activity/t/KieranPritchard/UK-Ransomware-Findings) ![GitHub last commit](https://img.shields.io/github/last-commit/KieranPritchard/UK-Ransomware-Findings) ![GitHub language count](https://img.shields.io/github/languages/count/KieranPritchard/UK-Ransomware-Findings) ![GitHub Repo stars](https://img.shields.io/github/stars/KieranPritchard/UK-Ransomware-Findings)
 
-## Requirements
+## Project Description
 
-- Node.js 20 or newer and npm
-- Docker Compose
-- A ransomware.live API key
+### Objective
 
-## Configuration
+I wanted to build a dashboard that focuses on ransomware attacks in the UK. It imports victim and infostealer data from the [ransomware.live Pro API](https://api-pro.ransomware.live/docs), stores it in MongoDB, and shows the stored data on the dashboard.
 
-Copy `api/.env.example` to `api/.env` and set `RANSOMWARE_LIVE_API_KEY` and
-`MONGODB_URI`. The example MongoDB URI is for a local MongoDB instance. When
-running the full Docker Compose stack, use the `mongo` service as the
-MongoDB hostname instead of `localhost`.
+### Features
 
-The importer defaults to `https://api-pro.ransomware.live`. Override the
-upstream base URL with `RANSOMWARE_LIVE_API_URL` if needed. Keep API keys and
-other secrets out of source control.
+- **UK-Only Data:** Requests victims with the country code `GB` and removes old non-UK records during a successful sync.
+- **Startup Sync:** Pulls fresh data when the API starts. If the request or validation fails, the error is logged and the API starts with the data already stored.
+- **Groups and Sectors:** Builds group and sector records from the UK victims.
+- **Infostealer Data:** Stores snapshots and family counts when the API provides structured infostealer data.
+- **Charts:** Shows snapshot captures from the last seven UTC days, and the top families using the latest snapshot for each UK victim.
+- **Authentication:** Register, login and logout with bearer tokens that expire after seven days. Only SHA-256 hashes of the tokens are stored.
 
-The frontend API base URL is configured with `NEXT_PUBLIC_API_URL` in
-`web/.env.local`.
+### Technology and Tools Used
 
-## Run locally
+- **Language:** TypeScript.
+- **Framework/Library:** Next.js, Express, Mongoose.
+- **Database:** MongoDB.
+- **Tools:** Git, Docker Compose, npm, ransomware.live Pro API.
 
-Start MongoDB from the project root:
+### Challenges Faced
+
+**Custom Components:** This project is also the launchpad for my own component library, and I had problems implementing the components. The main one was getting the theme provider to apply accents, surfaces and light and dark mode.
+
+**Logging:** While getting more DevOps practices into the project and making it production ready, I had problems setting up `pino-http`.
+
+**Testing:** I struggled with some of the different asserts when writing my tests.
+
+**Docker:** I also had some issues with the Docker configuration.
+
+### Outcome
+
+The finished project is a dashboard for UK ransomware findings, with an Express API that syncs and serves the data and a Next.js frontend that displays it.
+
+## How to Use the Project
+
+You will need Node.js 20 or newer, npm, Docker Compose and a ransomware.live API key.
+
+1. **Clone The Repository:**
+
+```bash
+git clone https://github.com/KieranPritchard/UK-Ransomware-Findings.git
+cd UK-Ransomware-Findings
+```
+
+2. **Configure The Environment:**
+   - Copy `api/.env.example` to `api/.env` and set `RANSOMWARE_LIVE_API_KEY` and `MONGODB_URI`.
+   - The example URI is for a local MongoDB instance. If you run the full Docker Compose stack, use `mongo` as the hostname instead of `localhost`.
+   - Set the frontend API base URL with `NEXT_PUBLIC_API_URL` in `web/.env.local`.
+   - The importer uses `https://api-pro.ransomware.live` by default. Override it with `RANSOMWARE_LIVE_API_URL` if needed.
+   - Keep API keys and other secrets out of source control.
+
+3. **Run The Project:**
+
+   There are two options.
+
+   **Option A: Run Locally**
+
+   - Start MongoDB from the project root:
 
 ```bash
 docker compose -f compose.mongodb.yaml up -d
 ```
 
-Start the API in a separate terminal:
+   - Start the API in a separate terminal:
 
 ```bash
 cd api
@@ -41,10 +76,8 @@ npm ci
 npm run dev
 ```
 
-The API listens at <http://localhost:4000>. Check
-<http://localhost:4000/api/health>.
-
-Start the frontend in another terminal:
+   - The API listens at <http://localhost:4000>. Check it at <http://localhost:4000/api/health>.
+   - Start the frontend in another terminal:
 
 ```bash
 cd web
@@ -52,40 +85,29 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+   - Open <http://localhost:3000>.
 
-To run the complete Docker Compose stack instead, configure the root `.env`
-and `api/.env`, then run `docker compose up --build`.
+   **Option B: Run The Full Docker Compose Stack**
 
-## Ransomware.live data sync
+   - Configure the root `.env` and `api/.env`, using `mongo` as the MongoDB hostname.
+   - Run:
 
-The API syncs once when it starts by requesting
-`GET /victims/?country=GB` from ransomware.live and sending the configured key
-in the `X-API-KEY` header. `GB` is the ISO country code for the United Kingdom.
+```bash
+docker compose up --build
+```
 
-Victims are upserted by their ransomware.live ID. Group and sector records are
-derived from those UK victims. Infostealer snapshots and family counts are
-stored when the API provides structured infostealer data. Old non-UK imported
-victims and their linked snapshot/family records are removed during a
-successful sync; groups and sectors not linked to UK victims are also removed.
-The API's victim, group, sector, snapshot, and family list endpoints return
-UK-linked data.
+4. **Update The Data:**
+   - The sync sends `GET /victims/?country=GB` with your key in the `X-API-KEY` header.
+   - It doesn't run on a timer, so restart the API to fetch updates.
 
-The sync runs at API startup, not on a timer; restart the API to fetch updates.
-If the upstream request or data validation fails, the error is logged and the
-API starts with the data already stored in MongoDB.
+5. **Use The Authentication Routes:**
+   - `POST /api/register` creates an account and returns a user and bearer token.
+   - `POST /api/login` returns a user and bearer token.
+   - `GET /api/me` returns the signed-in user.
+   - `POST /api/logout` revokes the current token.
+   - The last two need `Authorization: Bearer <token>`.
+   - The frontend stores the token in `localStorage`. For production, consider an httpOnly cookie and review the CORS configuration to match.
 
-The snapshot activity chart shows captures from the last seven UTC days. The
-top-families chart aggregates the latest snapshot per UK victim.
+## Licenses
 
-## Authentication routes
-
-- `POST /api/register` creates an account and returns a user and bearer token.
-- `POST /api/login` returns a user and bearer token.
-- `GET /api/me` returns the signed-in user.
-- `POST /api/logout` revokes the current token.
-
-The last two routes require `Authorization: Bearer <token>`. Tokens expire
-after seven days, and only their SHA-256 hashes are stored in MongoDB. The
-frontend stores the token in browser `localStorage`; for production, consider
-an httpOnly-cookie design and review the corresponding CORS configuration.
+License is located in the root of the repository.
