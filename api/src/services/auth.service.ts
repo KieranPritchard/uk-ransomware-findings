@@ -124,6 +124,16 @@ export class AuthService {
         this.repo = repo;
     }
 
+    // Private helper method to validate passwords
+    private async validatePassword(password: string) {
+        if (password.length < 15 || Buffer.byteLength(password) > 72) {
+            throw fieldError("password", "Use at least 15 characters and no more than 72 bytes");
+        }
+        if (await this.repo.isBreached(password)) {
+            throw fieldError("password", "That password has appeared in a breach");
+        }
+    }
+
     // Method to register the user
     async register(input: { name: string; email: string; password: string }) {
         // Checks if the user exists
