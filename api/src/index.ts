@@ -12,6 +12,7 @@ import victimRoutes from "./routes/victims.js";
 import sectorRoutes from "./routes/sectors.js";
 import helmet from "helmet";
 import { httpLogger } from "./lib/httpLogger.js";
+import cookieParser from "cookie-parser";
 
 // Creates the express app
 const app = express();
@@ -22,9 +23,10 @@ if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI must be set in api/.env");
 }
 
-// Sets up security headers, cors, and json middleware
-const allowedOrigin =
-  process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000";
+// Sets up security headers, cors, cookies, origin check and json middleware
+const allowedOrigin = (
+  process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000"
+).replace(/\/+$/, ""); // browsers send origins without a trailing slash
 
 app.set("trust proxy", 1); // match your real proxy count
 app.use(helmet());
@@ -32,10 +34,22 @@ app.use(
   cors({
     origin: allowedOrigin,
     credentials: true,
-    allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+    allowedHeaders: ["Content-Type", "Accept"],
   }),
 );
 app.use(httpLogger);
+
+// Blocks state-changing requests from other origins (CSRF protection)
+app.use((req, res, next) => {
+  const safe = ["GET", "HEAD", "OPTIONS"].includes(req.method);
+  if (!safe && req.get("origin") !== allowedOrigin) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+  next();
+});
+
+app.use(cookieParser());
 app.use(express.json({ limit: "10kb" }));
 
 // Sets up the health endpoing
