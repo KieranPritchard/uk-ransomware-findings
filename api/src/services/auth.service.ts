@@ -54,12 +54,15 @@ export const defaultAuthRepo = {
         // Replaces any older reset token for this user
         await PasswordReset.updateOne({ user: userId }, { tokenHash, expiresAt }, { upsert: true });
     },
-    consumeResetToken: (tokenHash: string) =>
-        PasswordReset.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
-    updatePasswordById: (id: mongoose.Types.ObjectId, password: string) =>
-        User.findByIdAndUpdate(id, { $set: { password } }),
-    deleteUserTokens: async (userId: mongoose.Types.ObjectId) => {
-        await AuthToken.deleteMany({ user: userId });
+    consumeResetToken: (tokenHash: string, session?: mongoose.ClientSession) =>
+        PasswordReset.findOneAndDelete(
+            { tokenHash, expiresAt: { $gt: new Date() } },
+            { session },
+        ),
+    updatePasswordById: (id: mongoose.Types.ObjectId, password: string, session?: mongoose.ClientSession) =>
+        User.findByIdAndUpdate(id, { $set: { password } }, { session }),
+    deleteUserTokens: async (userId: mongoose.Types.ObjectId, session?: mongoose.ClientSession) => {
+        await AuthToken.deleteMany({ user: userId }, { session });
     },
     findUserByIdWithPassword: (id: string) => User.findById(id).select("+password"),
     deleteResetTokensByUserId: async (
@@ -211,21 +214,29 @@ export class AuthService {
         }
         
         // Validates the password
-        await this.validatePassword(input.password)
+        await this.validatePassword(input.password);
+        const passwordHash = await bcrypt.hash(input.password, 12);
 
-        // Uses up the token so it only works once
-        const record = await this.repo.consumeResetToken(sha256(input.token));
-        if (!record) throw invalidLink();
+        const session = await mongoose.startSession();
+        let email = "";
+        try {
+            await session.withTransaction(async () => {
+                const record = await this.repo.consumeResetToken(sha256(input.token), session);
+                if (!record) throw invalidLink();
 
-        // Hashes and updates the user's password
-        const user = await this.repo.updatePasswordById(record.user, await bcrypt.hash(input.password, 12));
-        if (!user) throw invalidLink();
+                const user = await this.repo.updatePasswordById(record.user, passwordHash, session);
+                if (!user) throw invalidLink();
 
-        // Signs out every session and sends a confirmation
-        await this.repo.deleteUserTokens(record.user);
-        void this.repo.sendMail(user.email, "Your password changed",
+                await this.repo.deleteUserTokens(record.user, session);
+                email = user.email;
+            });
+        } finally {
+            await session.endSession();
+        }
+
+        // Sends the confirmation only after the changes are committed
+        void this.repo.sendMail(email, "Your password changed",
             "If this wasn't you, contact support.").catch(console.error);
-
         return { message: "Password updated successfully" };
     }
 
@@ -281,7 +292,7 @@ export class AuthService {
         if (!userId) throw new AuthError(401, { message: "Unauthenticated" });
         
         await this.validatePassword(password)
-        
+
         let user;
         try {
             user = await this.repo.findUserByIdWithPassword(userId);

@@ -127,7 +127,13 @@ describe("AuthService", () => {
         );
     });
 
-    it("resets the password once using the emailed token", async () => {
+    it("resets the password once using the emailed token", async (t) => {
+        // Runs the transaction callback directly, with no database
+        t.mock.method(mongoose, "startSession", async () => ({
+            withTransaction: async (callback: () => Promise<unknown>) => callback(),
+            endSession: async () => {},
+        }) as unknown as mongoose.ClientSession);
+
         const repo = makeFakeAuthRepo();
         const service = new AuthService(repo);
         await service.requestPasswordReset("test1@example.com");
