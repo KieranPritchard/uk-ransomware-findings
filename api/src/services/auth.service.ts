@@ -8,6 +8,7 @@ import { isBreached } from "../lib/breached.js";
 import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
+import { registerSchema } from "../schema/register.schema.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -126,8 +127,8 @@ export class AuthService {
 
     // Private helper method to validate passwords
     private async validatePassword(password: string) {
-        if (password.length < 15 || Buffer.byteLength(password) > 72) {
-            throw fieldError("password", "Use at least 15 characters and no more than 72 bytes");
+        if (password.length < 12 || Buffer.byteLength(password) > 72) {
+            throw fieldError("password", "Use at least 12 characters and no more than 72 bytes");
         }
         if (await this.repo.isBreached(password)) {
             throw fieldError("password", "That password has appeared in a breach");
@@ -135,7 +136,7 @@ export class AuthService {
     }
 
     // Method to register the user
-    async register(input: { name: string; email: string; password: string }) {
+    async register(input: { name: string; email: string; password: string; confirmPassword: string }) {
         // Checks if the user exists
         const existing = await this.repo.userExists(input.email);
         if (existing) {
@@ -143,11 +144,26 @@ export class AuthService {
         }
 
         try {
+            // Parses the data
+            const parsed = registerSchema.safeParse(input)
+            if (!parsed.success) {
+                throw fieldError("form", "Registration details are invalid");
+            }
+            const { name, email, password, confirmPassword } = parsed.data;
+
+            // Checks if the passwords do not match
+            if (password !== confirmPassword) {
+                throw fieldError("password", "passwords do not match");
+            }
+
+            // Parses the passwords
+            await this.validatePassword(password)
+
             // Creates the new user
             const user = await this.repo.createUser({
-                name: input.name,
-                email: input.email,
-                password: await bcrypt.hash(input.password, 12),
+                name: name,
+                email: email,
+                password: await bcrypt.hash(password, 12),
             });
 
             // Creates the token for the user
@@ -193,14 +209,9 @@ export class AuthService {
         if (input.password !== input.confirmPassword) {
             throw fieldError("confirmPassword", "Passwords do not match");
         }
-        // Checks the length (bcrypt ignores anything past 72 bytes)
-        if (input.password.length < 15 || Buffer.byteLength(input.password) > 72) {
-            throw fieldError("password", "Use at least 15 characters and no more than 72 bytes");
-        }
-        // Checks the password against known breaches
-        if (await this.repo.isBreached(input.password)) {
-            throw fieldError("password", "That password has appeared in a breach");
-        }
+        
+        // Validates the password
+        await this.validatePassword(input.password)
 
         // Uses up the token so it only works once
         const record = await this.repo.consumeResetToken(sha256(input.token));
@@ -268,7 +279,9 @@ export class AuthService {
     // Deletes the account
     async deleteAccount(userId: string | undefined, password: string) {
         if (!userId) throw new AuthError(401, { message: "Unauthenticated" });
-
+        
+        await this.validatePassword(password)
+        
         let user;
         try {
             user = await this.repo.findUserByIdWithPassword(userId);

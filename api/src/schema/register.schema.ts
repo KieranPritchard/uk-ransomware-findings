@@ -12,7 +12,11 @@ export const registerSchema = z.object({
     .toLowerCase()
     .pipe(z.email("A valid email is required")),
   password: z
-    .string({ error: "Password must be between 8 and 72 bytes" })
-    .min(8, "Password must be between 8 and 72 bytes")
-    .refine((value) => Buffer.byteLength(value) <= 72, "Password must be between 8 and 72 bytes"),
+    .string({ error: "Password must be between 12 and 72 bytes" })
+    .min(12, "Password must be between 12 and 72 bytes")
+    .refine((value) => Buffer.byteLength(value) <= 72, "Password must be between 12 and 72 bytes"),
+  confirmPassword: z
+    .string({ error: "Password must be between 12 and 72 bytes" })
+    .min(12, "Password must be between 12 and 72 bytes")
+    .refine((value) => Buffer.byteLength(value) <= 72, "Password must be between 12 and 72 bytes"),
 });

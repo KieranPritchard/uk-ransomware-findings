@@ -96,7 +96,7 @@ describe("AuthService", () => {
     it("rejects registration without required input", async () => {
         const service = new AuthService(makeFakeAuthRepo());
         await assert.rejects(
-            () => service.register({ name: "", email: "", password: "" }),
+            () => service.register({ name: "", email: "", password: "", confirmPassword: "" }),
             (err) => err instanceof AuthError && err.status === 422,
         );
     });
@@ -104,7 +104,7 @@ describe("AuthService", () => {
     it("registers a user with required input", async () => {
         const service = new AuthService(makeFakeAuthRepo());
         await assert.doesNotReject(() =>
-            service.register({ name: "test_2", email: "test2@example.com", password: "Password123!" }),
+            service.register({ name: "test_2", email: "test2@example.com", password: "Password123!@", confirmPassword: "Password123!@" }),
         );
     });
 
