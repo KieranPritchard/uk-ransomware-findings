@@ -4,9 +4,10 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 
 // Defines the calls the auth backend has to provide
 export interface AuthAdapter<TUser> {
-    getCurrentUser: (token: string) => Promise<TUser>;
-    login: (email: string, password: string) => Promise<{ token: string; user: TUser }>;
-    logout: (token: string | null) => Promise<void>;
+    // Resolves to null when there is no valid session
+    getCurrentUser: () => Promise<TUser | null>;
+    login: (email: string, password: string) => Promise<{ user: TUser }>;
+    logout: () => Promise<void>;
 }
 
 // Defines what the context exposes to components
@@ -17,13 +18,14 @@ export interface AuthContextValue<TUser> {
     error: unknown | null;
     login: (email: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
+    // Forgets the user after the server has already ended the session
+    clearSession: () => void;
 }
 
 // Defines the props for the provider
 interface AuthProviderProps<TUser> {
     children: ReactNode;
     adapter: AuthAdapter<TUser>;
-    tokenStorageKey?: string;
 }
 
 // Creates the auth context
@@ -32,24 +34,20 @@ const AuthContext = createContext<AuthContextValue<unknown> | null>(null);
 export function AuthProvider<TUser>({
     children,
     adapter,
-    tokenStorageKey = 'token',
 }: AuthProviderProps<TUser>): React.JSX.Element {
     // Holds the current user and request state
     const [user, setUser] = useState<TUser | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown | null>(null);
 
-    // Restores the session from a stored token on load
+    // Restores the session from the cookie on load
     useEffect(() => {
         let active = true;
 
         const restoreSession = async (): Promise<void> => {
             try {
-                const token = window.localStorage.getItem(tokenStorageKey);
-                if (token) {
-                    const currentUser = await adapter.getCurrentUser(token);
-                    if (active) setUser(currentUser);
-                }
+                const currentUser = await adapter.getCurrentUser();
+                if (active) setUser(currentUser);
             } catch (reason) {
                 if (active) setError(reason);
             } finally {
@@ -61,40 +59,38 @@ export function AuthProvider<TUser>({
         return () => {
             active = false;
         };
-    }, [adapter, tokenStorageKey]);
+    }, [adapter]);
 
-    // Logs in and stores the token
+    // Logs in; the server sets the cookie
     const login = useCallback(async (email: string, password: string): Promise<void> => {
         setError(null);
         try {
             const session = await adapter.login(email, password);
-            window.localStorage.setItem(tokenStorageKey, session.token);
             setUser(session.user);
         } catch (reason) {
             setError(reason);
             throw reason;
         }
-    }, [adapter, tokenStorageKey]);
+    }, [adapter]);
 
-    // Logs out and clears the session, even if the request fails
+    // Logs out; only clears the user once the server has ended the session
     const logout = useCallback(async (): Promise<void> => {
         setError(null);
         try {
-            const token = window.localStorage.getItem(tokenStorageKey);
-            await adapter.logout(token);
+            await adapter.logout();
+            setUser(null);
         } catch (reason) {
             setError(reason);
             throw reason;
-        } finally {
-            window.localStorage.removeItem(tokenStorageKey);
-            setUser(null);
         }
-    }, [adapter, tokenStorageKey]);
+    }, [adapter]);
+
+    const clearSession = useCallback(() => setUser(null), []);
 
     // Memoises the value to avoid unnecessary re-renders
     const value = useMemo(
-        () => ({ user, loading, error, login, logout }),
-        [user, loading, error, login, logout],
+        () => ({ user, loading, error, login, logout, clearSession }),
+        [user, loading, error, login, logout, clearSession],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

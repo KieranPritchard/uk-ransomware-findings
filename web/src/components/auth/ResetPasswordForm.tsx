@@ -2,7 +2,7 @@
 
 import { useForm } from "../../context/FormContext";
 import FormField from "../forms/FormField";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle, CircleX } from "lucide-react";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -20,6 +20,17 @@ export interface ResetPasswordFormProps {
     loginHref?: string;
 }
 
+// Extracts a readable error message from Error instances or API error shapes
+function getErrorMessage(reason: unknown): string {
+    if (reason instanceof Error && reason.message) return reason.message;
+    if (typeof reason === 'object' && reason !== null) {
+        const record = reason as { message?: unknown; response?: { data?: { message?: unknown } } };
+        const apiMessage = record.response?.data?.message ?? record.message;
+        if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage;
+    }
+    return 'Unable to sign in. Please try again.';
+}
+
 export default function ResetPasswordForm({
     onResetPassword,
     loginHref = "/login",
@@ -30,11 +41,13 @@ export default function ResetPasswordForm({
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [resetComplete, setResetComplete] = useState(false);
+    const mountedRef = useRef(true);
 
     // Creates a submit event
     const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
         // Stops it defaulting and sets the errors to none
         event.preventDefault();
+        if (submitting) return
         setError(null);
 
         // Stores and checks the result
@@ -52,11 +65,16 @@ export default function ResetPasswordForm({
         setSubmitting(true);
         try {
             await onResetPassword({ password, confirmPassword });
-            setResetComplete(true);
+            
         } catch (reason) {
-            setError(reason instanceof Error ? reason.message : "Unable to reset password.");
+            if (mountedRef.current) {
+                setError(getErrorMessage(reason));
+            }
         } finally {
-            setSubmitting(false);
+            if (mountedRef.current) {
+                setSubmitting(false);
+                setResetComplete(true);
+            }
         }
     };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from '../../context/FormContext';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -15,6 +15,17 @@ export interface LoginFormProps {
     registerHref?: string;
 }
 
+// Extracts a readable error message from Error instances or API error shapes
+function getErrorMessage(reason: unknown): string {
+    if (reason instanceof Error && reason.message) return reason.message;
+    if (typeof reason === 'object' && reason !== null) {
+        const record = reason as { message?: unknown; response?: { data?: { message?: unknown } } };
+        const apiMessage = record.response?.data?.message ?? record.message;
+        if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage;
+    }
+    return 'Unable to sign in. Please try again.';
+}
+
 export default function LoginForm({
     onLogin,
     forgotPasswordHref = '/forgot-password',
@@ -25,11 +36,13 @@ export default function LoginForm({
     const { a } = useTheme();
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
+    const mountedRef = useRef(true);
 
     // Handles form submission events
     const onSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
-        // Sets defaults
+        // Sets defaults and prevents duplicate submissions
         event.preventDefault();
+        if (submitting) return;
         setSubmitError(null);
 
         // Gets and validates the data
@@ -41,9 +54,11 @@ export default function LoginForm({
         try {
             await onLogin(result.data);
         } catch (reason) {
-            setSubmitError(reason instanceof Error ? reason.message : 'Unable to sign in. Please try again.');
+            ≈
         } finally {
-            setSubmitting(false);
+            if (mountedRef.current) {
+                setSubmitting(false);
+            }
         }
     };
 

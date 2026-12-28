@@ -6,13 +6,24 @@ import FormField from "../forms/FormField";
 import type React from "react";
 import type { RegisterData } from "@/types/RegisterData";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Button from "../ui/Button";
 
 // Defines the types for the components
 export interface RegisterFormProps {
     onRegister: (data: RegisterData) => Promise<void>;
     loginHref: string;
+}
+
+// Extracts a readable error message from Error instances or API error shapes
+function getErrorMessage(reason: unknown): string {
+    if (reason instanceof Error && reason.message) return reason.message;
+    if (typeof reason === 'object' && reason !== null) {
+        const record = reason as { message?: unknown; response?: { data?: { message?: unknown } } };
+        const apiMessage = record.response?.data?.message ?? record.message;
+        if (typeof apiMessage === 'string' && apiMessage.trim()) return apiMessage;
+    }
+    return 'Unable to register. Please try again.';
 }
 
 export default function RegisterForm({ onRegister, loginHref }: RegisterFormProps): React.JSX.Element {
@@ -22,11 +33,13 @@ export default function RegisterForm({ onRegister, loginHref }: RegisterFormProp
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
+    const mountedRef = useRef(true);
 
     // Handle the submissions
     const submit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
         // Sets defaults up
         event.preventDefault();
+        if (submitting) return
         setError(null);
 
         // Validates the error
@@ -37,11 +50,15 @@ export default function RegisterForm({ onRegister, loginHref }: RegisterFormProp
         setSubmitting(true);
         try {
             await onRegister(result.data);
-            setSuccess(true);
         } catch (reason) {
-            setError(reason instanceof Error ? reason.message : 'Unable to create your account.');
+            if (mountedRef.current) {
+                setError(getErrorMessage(reason));
+            }
         } finally {
-            setSubmitting(false);
+            if (mountedRef.current) {
+                setSubmitting(false);
+            }
+            setSuccess(true)
         }
     };
 

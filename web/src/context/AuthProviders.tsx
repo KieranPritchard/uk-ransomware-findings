@@ -1,33 +1,36 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { isAxiosError } from "axios";
 import { AuthProvider, type AuthAdapter } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import type { AccountUser } from "@/lib/api/account";
 
 type User = AccountUser;
 
-type AuthResponse = {
-  user: User;
-  token: string;
-};
+const isUnauthorised = (error: unknown) =>
+  isAxiosError(error) && error.response?.status === 401;
 
 const authAdapter: AuthAdapter<User> = {
-  async getCurrentUser(token) {
-    const { data } = await api.get<User>("/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    return data;
+  async getCurrentUser() {
+    try {
+      const { data } = await api.get<User>("/me");
+      return data;
+    } catch (error) {
+      if (isUnauthorised(error)) return null;
+      throw error;
+    }
   },
   async login(email, password) {
-    const { data } = await api.post<AuthResponse>("/login", { email, password });
+    const { data } = await api.post<{ user: User }>("/login", { email, password });
     return data;
   },
-  async logout(token) {
-    if (token) {
-      await api.post("/logout", null, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+  async logout() {
+    try {
+      await api.post("/logout");
+    } catch (error) {
+      // An expired session is already logged out
+      if (!isUnauthorised(error)) throw error;
     }
   },
 };
