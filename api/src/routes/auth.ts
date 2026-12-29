@@ -33,8 +33,12 @@ const deleteAccountLimiter = rateLimit({
 // Limits sign-ups per ip address
 const registerLimit = rateLimit({ windowMs, limit: 10 });
 
-// Limits email changes
-const changeEmailLimit = rateLimit({ windowMs, limit: 10 });
+// Limits email changes per authenticated user
+const changeEmailLimit = rateLimit({
+    windowMs,
+    limit: 5,
+    keyGenerator: (req) => req.userId ?? req.ip ?? "anonymous",
+});
 
 // Limits verification attempts per ip address
 const verifyLimit = rateLimit({ windowMs, limit: 10 });
@@ -81,7 +85,5 @@ router.post("/logout", requireAuth, authController.logout);
 
 // Route to permanently delete the authenticated user's account (UK GDPR Art. 17)
 router.delete("/account", requireAuth, deleteAccountLimiter, authController.deleteAccount);
-
-// Handles verifing the email and the resent verification
 
 export default router;

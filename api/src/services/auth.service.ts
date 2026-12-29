@@ -19,6 +19,12 @@ const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 // Stores the reset link lifetime
 const resetLifetimeMs = 30 * 60 * 1000;
 
+// Stores the verification link lifetime
+const verificationLifetimeMs = 24 * 60 * 60 * 1000;
+
+// Stores how long an unverified account is kept
+const unverifiedLifetimeMs = 7 * 24 * 60 * 60 * 1000;
+
 // Hashes a token before it is stored or looked up
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -35,10 +41,15 @@ export class AuthError extends Error {
 const fieldError = (field: string, message: string) =>
     new AuthError(422, { errors: { [field]: [message] } });
 
+// Checks for MongoDB's duplicate key error
+const isDuplicateKey = (error: unknown) =>
+    typeof error === "object" && error !== null && "code" in error && error.code === 11000;
+
 // Default repository wiring the service to Mongoose models
 export const defaultAuthRepo = {
     userExists: (email: string) => User.exists({ email }),
-    createUser: (data: { name: string; email: string; password: string }) => User.create({ ...data, unverifiedExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }),
+    createUser: (data: { name: string; email: string; password: string }) =>
+        User.create({ ...data, unverifiedExpiresAt: new Date(Date.now() + unverifiedLifetimeMs) }),
     getUsers: () => User.find(),
     findUserByEmail: (email: string) => User.findOne({ email }),
     saveVerificationToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
@@ -74,11 +85,11 @@ export const defaultAuthRepo = {
             { session },
         ),
     updatePasswordById: (id: mongoose.Types.ObjectId, password: string, session?: mongoose.ClientSession) =>
-    User.findByIdAndUpdate(
-        id,
-        { $set: { password, emailVerifiedAt: new Date() }, $unset: { unverifiedExpiresAt: 1 } },
-        { session },
-    ),
+        User.findByIdAndUpdate(
+            id,
+            { $set: { password, emailVerifiedAt: new Date() }, $unset: { unverifiedExpiresAt: 1 } },
+            { session },
+        ),
     deleteUserTokens: async (userId: mongoose.Types.ObjectId, session?: mongoose.ClientSession) => {
         await AuthToken.deleteMany({ user: userId }, { session });
     },
@@ -100,12 +111,16 @@ export const defaultAuthRepo = {
     updateNameById: (id: string, name: string) =>
         User.findByIdAndUpdate(id, { $set: { name } }, { new: true }),
     saveEmailChange: async (userId: mongoose.Types.ObjectId, newEmail: string, tokenHash: string, expiresAt: Date) => {
+        // Replaces any older pending change for this user
         await EmailChange.updateOne({ user: userId }, { newEmail, tokenHash, expiresAt }, { upsert: true });
     },
     consumeEmailChange: (tokenHash: string) =>
         EmailChange.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
     updateEmailById: (id: mongoose.Types.ObjectId, email: string) =>
         User.findByIdAndUpdate(id, { $set: { email } }),
+    deleteEmailChangesByUserId: async (userId: mongoose.Types.ObjectId, session?: mongoose.ClientSession) => {
+        await EmailChange.deleteMany({ user: userId }, { session });
+    },
 };
 
 export type AuthRepo = typeof defaultAuthRepo;
@@ -168,9 +183,10 @@ export class AuthService {
     // Sends verification email
     private async sendVerification(userId: mongoose.Types.ObjectId, email: string) {
         const token = randomBytes(32).toString("hex");
-        await this.repo.saveVerificationToken(userId, sha256(token), new Date(Date.now() + 24 * 60 * 60 * 1000));
+        await this.repo.saveVerificationToken(userId, sha256(token), new Date(Date.now() + verificationLifetimeMs));
         await this.repo.sendMail(email, "Verify your email",
-            `Verify your email:\n${frontendUrl()}/verify-email#token=${token}\n\nThis link expires in 24 hours.`);
+            `Verify your email:\n${frontendUrl()}/verify-email#token=${token}\n\n` +
+            "This link expires in 24 hours. Unverified accounts are deleted after 7 days.");
     }
 
     // Verifies the email
@@ -189,46 +205,45 @@ export class AuthService {
 
     // Method to register the user
     async register(input: { name: string; email: string; password: string; confirmPassword: string }) {
+        // Parses the data
+        const parsed = registerSchema.safeParse(input);
+        if (!parsed.success) {
+            throw fieldError("form", "Registration details are invalid");
+        }
+        const { name, email, password, confirmPassword } = parsed.data;
+
+        // Checks if the passwords do not match
+        if (password !== confirmPassword) {
+            throw fieldError("confirmPassword", "Passwords do not match");
+        }
+
+        // Validates the password
+        await this.validatePassword(password);
+
         // Checks if the user exists
-        const existing = await this.repo.userExists(input.email);
-        if (existing) {
+        if (await this.repo.userExists(email)) {
             throw fieldError("email", "That email is already registered");
         }
 
         try {
-            // Parses the data
-            const parsed = registerSchema.safeParse(input)
-            if (!parsed.success) {
-                throw fieldError("form", "Registration details are invalid");
-            }
-            const { name, email, password, confirmPassword } = parsed.data;
-
-            // Checks if the passwords do not match
-            if (password !== confirmPassword) {
-                throw fieldError("password", "passwords do not match");
-            }
-
-            // Parses the passwords
-            await this.validatePassword(password)
-
             // Creates the new user
             const user = await this.repo.createUser({
-                name: name,
-                email: email,
+                name,
+                email,
                 password: await bcrypt.hash(password, 12),
             });
 
             // Sends an email for verification
             void this.sendVerification(user._id, user.email).catch(console.error);
 
-            // Returns the user and the token
+            // Returns the user
             return { user: publicUser(user) };
         } catch (error) {
             // Handles the errors
             if (error instanceof mongoose.Error && error.name === "ValidationError") {
                 throw fieldError("form", "Registration details are invalid");
             }
-            if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) {
+            if (isDuplicateKey(error)) {
                 throw fieldError("email", "That email is already registered");
             }
             throw error;
@@ -261,7 +276,7 @@ export class AuthService {
         if (input.password !== input.confirmPassword) {
             throw fieldError("confirmPassword", "Passwords do not match");
         }
-        
+
         // Validates the password
         await this.validatePassword(input.password);
         const passwordHash = await bcrypt.hash(input.password, 12);
@@ -276,7 +291,9 @@ export class AuthService {
                 const user = await this.repo.updatePasswordById(record.user, passwordHash, session);
                 if (!user) throw invalidLink();
 
+                // Signs out every session and cancels pending email changes
                 await this.repo.deleteUserTokens(record.user, session);
+                await this.repo.deleteEmailChangesByUserId(record.user, session);
                 email = user.email;
             });
         } finally {
@@ -306,41 +323,48 @@ export class AuthService {
         return { user: publicUser(user), token };
     }
 
+    // Changes the user's name
     async updateName(userId: string, name: string) {
         const user = await this.repo.updateNameById(userId, name);
         if (!user) throw new AuthError(401, { message: "Unauthenticated" });
         return publicUser(user);
     }
 
+    // Emails a confirmation link to the new address
     async requestEmailChange(userId: string, email: string, password: string) {
         const user = await this.repo.findUserByIdWithPassword(userId);
         if (!user || !(await bcrypt.compare(password, user.password))) {
             throw fieldError("password", "Password is incorrect.");
         }
+
         // Stays quiet if taken, so accounts aren't revealed
         if (await this.repo.userExists(email)) return;
 
         const token = randomBytes(32).toString("hex");
-        await this.repo.saveEmailChange(user._id, email, sha256(token), new Date(Date.now() + 30 * 60 * 1000));
+        await this.repo.saveEmailChange(user._id, email, sha256(token), new Date(Date.now() + resetLifetimeMs));
 
         void this.repo.sendMail(email, "Confirm your new email",
-            `${frontendUrl()}/confirm-email#token=${token}\n\nThis link expires in 30 minutes.`).catch(console.error);
+            `Confirm your new email:\n${frontendUrl()}/confirm-email#token=${token}\n\n` +
+            "This link expires in 30 minutes.").catch(console.error);
         void this.repo.sendMail(user.email, "Email change requested",
             "If this wasn't you, reset your password.").catch(console.error);
     }
 
+    // Switches to the new email once the link is used
     async confirmEmailChange(token: string) {
-        const invalid = () => fieldError("form", "This link is invalid or expired");
+        const invalidLink = () => fieldError("form", "This link is invalid or expired");
+
         const record = await this.repo.consumeEmailChange(sha256(token));
-        if (!record) throw invalid();
+        if (!record) throw invalidLink();
 
         try {
             await this.repo.updateEmailById(record.user, record.newEmail);
         } catch (error) {
             // Someone else registered the address in the meantime
-            if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw invalid();
+            if (isDuplicateKey(error)) throw invalidLink();
             throw error;
         }
+
         // Reset links sent to the old address must stop working
         await this.repo.deleteResetTokensByUserId(record.user);
     }
@@ -382,8 +406,6 @@ export class AuthService {
     // Deletes the account
     async deleteAccount(userId: string | undefined, password: string) {
         if (!userId) throw new AuthError(401, { message: "Unauthenticated" });
-        
-        await this.validatePassword(password)
 
         let user;
         try {
@@ -405,9 +427,10 @@ export class AuthService {
         const session = await mongoose.startSession();
         try {
             await session.withTransaction(async () => {
-                // 1. Revoke active sessions and pending reset tokens
-                await this.repo.deleteUserTokens(objectId);
+                // 1. Revoke active sessions and pending reset tokens and email changes
+                await this.repo.deleteUserTokens(objectId, session);
                 await this.repo.deleteResetTokensByUserId(objectId, session);
+                await this.repo.deleteEmailChangesByUserId(objectId, session);
 
                 // 2. Clean up or anonymise domain records (invoices, audit logs, uploads)
                 //    before removing the user record.

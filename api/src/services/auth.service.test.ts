@@ -106,6 +106,15 @@ function makeFakeAuthRepo(): FakeAuthRepo {
         isBreached: async () => false,
         deletedTokenIds,
         emails,
+        updateNameById: (id, name) => {
+            const user = users.get(id);
+            if (user) user.name = name;
+            return (user ?? null) as never;
+        },
+        saveEmailChange: async () => {},
+        consumeEmailChange: () => null as never,
+        updateEmailById: () => null as never,
+        deleteEmailChangesByUserId: async () => {},
     };
 }
 
