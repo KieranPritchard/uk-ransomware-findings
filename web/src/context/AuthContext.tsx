@@ -20,6 +20,7 @@ export interface AuthContextValue<TUser> {
     logout: () => Promise<void>;
     // Forgets the user after the server has already ended the session
     clearSession: () => void;
+    refreshUser: () => Promise<void>;
 }
 
 // Defines the props for the provider
@@ -61,6 +62,10 @@ export function AuthProvider<TUser>({
         };
     }, [adapter]);
 
+    const refreshUser = useCallback(async () => {
+        setUser(await adapter.getCurrentUser());
+    }, [adapter]);
+
     // Logs in; the server sets the cookie
     const login = useCallback(async (email: string, password: string): Promise<void> => {
         setError(null);
@@ -89,8 +94,8 @@ export function AuthProvider<TUser>({
 
     // Memoises the value to avoid unnecessary re-renders
     const value = useMemo(
-        () => ({ user, loading, error, login, logout, clearSession }),
-        [user, loading, error, login, logout, clearSession],
+        () => ({ user, loading, error, login, logout, clearSession, refreshUser }),
+        [user, loading, error, login, logout, clearSession, refreshUser],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

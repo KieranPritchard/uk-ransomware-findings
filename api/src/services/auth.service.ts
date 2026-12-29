@@ -11,6 +11,7 @@ import mongoose from "mongoose";
 import { registerSchema } from "../schema/register.schema.js";
 import { EmailVerification } from "../models/EmailVerification.model.js";
 import { frontendUrl } from "../lib/config.js";
+import { EmailChange } from "../models/EmailChange.model.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -96,6 +97,15 @@ export const defaultAuthRepo = {
     },
     sendMail,
     isBreached,
+    updateNameById: (id: string, name: string) =>
+        User.findByIdAndUpdate(id, { $set: { name } }, { new: true }),
+    saveEmailChange: async (userId: mongoose.Types.ObjectId, newEmail: string, tokenHash: string, expiresAt: Date) => {
+        await EmailChange.updateOne({ user: userId }, { newEmail, tokenHash, expiresAt }, { upsert: true });
+    },
+    consumeEmailChange: (tokenHash: string) =>
+        EmailChange.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
+    updateEmailById: (id: mongoose.Types.ObjectId, email: string) =>
+        User.findByIdAndUpdate(id, { $set: { email } }),
 };
 
 export type AuthRepo = typeof defaultAuthRepo;
@@ -294,6 +304,45 @@ export class AuthService {
         // Creates their token and sets their user to public
         const token = await createToken(user._id, this.repo);
         return { user: publicUser(user), token };
+    }
+
+    async updateName(userId: string, name: string) {
+        const user = await this.repo.updateNameById(userId, name);
+        if (!user) throw new AuthError(401, { message: "Unauthenticated" });
+        return publicUser(user);
+    }
+
+    async requestEmailChange(userId: string, email: string, password: string) {
+        const user = await this.repo.findUserByIdWithPassword(userId);
+        if (!user || !(await bcrypt.compare(password, user.password))) {
+            throw fieldError("password", "Password is incorrect.");
+        }
+        // Stays quiet if taken, so accounts aren't revealed
+        if (await this.repo.userExists(email)) return;
+
+        const token = randomBytes(32).toString("hex");
+        await this.repo.saveEmailChange(user._id, email, sha256(token), new Date(Date.now() + 30 * 60 * 1000));
+
+        void this.repo.sendMail(email, "Confirm your new email",
+            `${frontendUrl()}/confirm-email#token=${token}\n\nThis link expires in 30 minutes.`).catch(console.error);
+        void this.repo.sendMail(user.email, "Email change requested",
+            "If this wasn't you, reset your password.").catch(console.error);
+    }
+
+    async confirmEmailChange(token: string) {
+        const invalid = () => fieldError("form", "This link is invalid or expired");
+        const record = await this.repo.consumeEmailChange(sha256(token));
+        if (!record) throw invalid();
+
+        try {
+            await this.repo.updateEmailById(record.user, record.newEmail);
+        } catch (error) {
+            // Someone else registered the address in the meantime
+            if (typeof error === "object" && error !== null && "code" in error && error.code === 11000) throw invalid();
+            throw error;
+        }
+        // Reset links sent to the old address must stop working
+        await this.repo.deleteResetTokensByUserId(record.user);
     }
 
     // Portable copy of the account data we hold (UK GDPR Arts. 15 and 20)

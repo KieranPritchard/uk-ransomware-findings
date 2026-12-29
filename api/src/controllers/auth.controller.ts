@@ -5,7 +5,9 @@ import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { AuthError, authService } from "../services/auth.service.js";
 import { forgotPasswordSchema, resetPasswordSchema } from "../schema/passwordReset.schema.js";
 import { deleteAccountSchema } from "../schema/deleteAccount.schema.js";
+import { SESSION_COOKIE, cookieOptions } from "../lib/sessionCookie.js";
 import z from "zod";
+import { changeEmailSchema, updateNameSchema } from "../schema/updateDetails.schema.js";
 
 // Controller to handle the auth functions
 export const authController = {
@@ -32,28 +34,31 @@ export const authController = {
         }
     },
 
+    // Handles verifying the email address
     async verifyEmail(req: Request, res: Response, next: NextFunction) {
-        const parsed = z.object({ token: z.string().min(1) }).safeParse(req.body);
-        if (!parsed.success) return void res.status(422).json({ message: "Invalid link" });
+        const parsed = z.object({ token: z.string().min(1) }).safeParse(req.body ?? {});
+        if (!parsed.success) return res.status(422).json({ message: "Invalid link" });
 
         try {
             await authService.verifyEmail(parsed.data.token);
-            res.json({ message: "Email verified" });
-        } catch (error) {
-            next(error);
+            return res.json({ message: "Email verified" });
+        } catch (err) {
+            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            return next(err);
         }
     },
 
-    async resendVerification(req: Request, res: Response, next: NextFunction) {
-        const parsed = z.object({ email: z.string().trim().pipe(z.email()) }).safeParse(req.body);
-        if (!parsed.success) return void res.status(422).json({ message: "A valid email is required" });
+    // Handles resending the verification link
+    resendVerification(req: Request, res: Response) {
+        const parsed = z.object({ email: z.string().trim().pipe(z.email()) }).safeParse(req.body ?? {});
+        if (!parsed.success) return res.status(422).json({ message: "A valid email is required" });
 
-        try {
-            await authService.resendVerification(parsed.data.email);
-            res.json({ message: "If that account needs verifying, we've sent a link" });
-        } catch (error) {
-            next(error);
-        }
+        // Sends the same reply before looking up the account
+        res.json({ message: "If that account needs verifying, we've sent a link" });
+
+        void authService.resendVerification(parsed.data.email).catch((err) => {
+            req.log.error({ err }, 'verification resend failed');
+        });
     },
 
     // Function to handle the login function
@@ -68,10 +73,11 @@ export const authController = {
 
         try {
             // Gets the result
-            const result = await authService.login(parsed.data);
+            const { user, token } = await authService.login(parsed.data);
+            res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
             
-            req.log.info({ userId: result.user.id }, 'user logged in');
-            return res.json(result);
+            req.log.info({ userId: user.id }, 'user logged in');
+            return res.json({ user });
         } catch (err) {
             if (err instanceof AuthError) {
                 req.log.warn({ reason: 'auth_rejected', status: err.status }, 'login failed'); 
@@ -97,6 +103,61 @@ export const authController = {
         }
     },
 
+    // Handles changing the user's name
+    async updateName(req: Request, res: Response, next: NextFunction) {
+        const parsed = updateNameSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            return res.status(422).json({ errors: formatZodErrors(parsed.error) });
+        }
+
+        try {
+            const profile = await authService.updateName(req.userId!, parsed.data.name);
+
+            req.log.info({ userId: req.userId }, "user name updated");
+            return res.json(profile);
+        } catch (err) {
+            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            return next(err);
+        }
+    },
+
+    // Handles requesting an email change
+    async changeEmail(req: Request, res: Response, next: NextFunction) {
+        const parsed = changeEmailSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+            return res.status(422).json({ errors: formatZodErrors(parsed.error) });
+        }
+
+        try {
+            await authService.requestEmailChange(req.userId!, parsed.data.email, parsed.data.password);
+
+            req.log.info({ userId: req.userId }, "email change requested");
+            return res.json({ message: "If that address is available, we've sent a confirmation link." });
+        } catch (err) {
+            if (err instanceof AuthError) {
+                req.log.warn({ status: err.status }, "email change rejected");
+                return res.status(err.status).json(err.payload);
+            }
+            return next(err);
+        }
+    },
+
+    // Handles confirming the new email address
+    async confirmEmail(req: Request, res: Response, next: NextFunction) {
+        const parsed = z.object({ token: z.string().min(1) }).safeParse(req.body ?? {});
+        if (!parsed.success) return res.status(422).json({ message: "Invalid link" });
+
+        try {
+            await authService.confirmEmailChange(parsed.data.token);
+
+            req.log.info("email change confirmed");
+            return res.json({ message: "Email updated" });
+        } catch (err) {
+            if (err instanceof AuthError) return res.status(err.status).json(err.payload);
+            return next(err);
+        }
+    },
+
     // Returns a portable copy of the signed-in user's account data
     async exportAccount(req: Request, res: Response, next: NextFunction) {
         try {
@@ -116,6 +177,7 @@ export const authController = {
     async logout(req: Request, res: Response, next: NextFunction) {
         try {
             await authService.logout(req.authTokenId);
+            res.clearCookie(SESSION_COOKIE, cookieOptions);
 
             req.log.info({ tokenId: req.authTokenId }, 'user logged out');
             return res.sendStatus(204);
@@ -149,6 +211,7 @@ export const authController = {
 
         try {
             const result = await authService.resetPassword(parsed.data);
+            res.clearCookie(SESSION_COOKIE, cookieOptions);
 
             req.log.info('password reset completed');
             return res.json(result);
@@ -170,6 +233,7 @@ export const authController = {
 
         try {
             await authService.deleteAccount(req.userId, parsed.data.password);
+            res.clearCookie(SESSION_COOKIE, cookieOptions);
 
             req.log.info({ userId: req.userId }, "user account deleted");
             return res.sendStatus(204);

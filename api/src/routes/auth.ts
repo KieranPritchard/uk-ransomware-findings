@@ -33,6 +33,9 @@ const deleteAccountLimiter = rateLimit({
 // Limits sign-ups per ip address
 const registerLimit = rateLimit({ windowMs, limit: 10 });
 
+// Limits email changes
+const changeEmailLimit = rateLimit({ windowMs, limit: 10 });
+
 // Limits verification attempts per ip address
 const verifyLimit = rateLimit({ windowMs, limit: 10 });
 
@@ -52,6 +55,11 @@ router.post("/register", registerLimit, authController.register);
 // Handles verifying the email and resending the verification link
 router.post("/verify-email", verifyLimit, authController.verifyEmail);
 router.post("/resend-verification", resendIpLimit, resendEmailLimit, authController.resendVerification);
+
+// handles updating the users details
+router.patch("/account", requireAuth, authController.updateName);
+router.post("/account/email", requireAuth, changeEmailLimit, authController.changeEmail);
+router.post("/confirm-email", verifyLimit, authController.confirmEmail);
 
 // Handles the login request
 router.post("/login", loginLimit, authController.login);
