@@ -5,6 +5,7 @@ import { formatZodErrors } from "../lib/formatZodErrors.js";
 import { AuthError, authService } from "../services/auth.service.js";
 import { forgotPasswordSchema, resetPasswordSchema } from "../schema/passwordReset.schema.js";
 import { deleteAccountSchema } from "../schema/deleteAccount.schema.js";
+import z from "zod";
 
 // Controller to handle the auth functions
 export const authController = {
@@ -28,6 +29,30 @@ export const authController = {
             
             req.log.warn({ error: err }, 'registration rejected');
             return next(err);
+        }
+    },
+
+    async verifyEmail(req: Request, res: Response, next: NextFunction) {
+        const parsed = z.object({ token: z.string().min(1) }).safeParse(req.body);
+        if (!parsed.success) return void res.status(422).json({ message: "Invalid link" });
+
+        try {
+            await authService.verifyEmail(parsed.data.token);
+            res.json({ message: "Email verified" });
+        } catch (error) {
+            next(error);
+        }
+    },
+
+    async resendVerification(req: Request, res: Response, next: NextFunction) {
+        const parsed = z.object({ email: z.string().trim().pipe(z.email()) }).safeParse(req.body);
+        if (!parsed.success) return void res.status(422).json({ message: "A valid email is required" });
+
+        try {
+            await authService.resendVerification(parsed.data.email);
+            res.json({ message: "If that account needs verifying, we've sent a link" });
+        } catch (error) {
+            next(error);
         }
     },
 

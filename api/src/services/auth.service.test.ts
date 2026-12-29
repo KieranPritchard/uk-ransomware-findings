@@ -12,6 +12,7 @@ type FakeUser = {
     name: string;
     email: string;
     password: string;
+    emailVerifiedAt?: Date;
 };
 
 type FakeAuthRepo = AuthRepo & { deletedTokenIds: string[]; emails: string[] };
@@ -26,11 +27,13 @@ function makeFakeAuthRepo(): FakeAuthRepo {
             name: "test_user_1",
             email: "test1@example.com",
             password: bcrypt.hashSync("Password123!", 12),
+            emailVerifiedAt: new Date(),
         }],
     ]);
     const deletedTokenIds: string[] = [];
     const resets = new Map<string, string>(); // tokenHash -> userId
     const emails: string[] = [];
+    const verifications = new Map<string, string>(); // tokenHash -> userId
 
     // Returns the different actions that can be used
     return {
@@ -44,6 +47,21 @@ function makeFakeAuthRepo(): FakeAuthRepo {
             const user = { _id: id, id, ...data };
             users.set(id, user);
             return user as never;
+        },
+        findUserByEmail: (email) =>
+            (Array.from(users.values()).find((user) => user.email === email) ?? null) as never,
+        saveVerificationToken: async (userId, tokenHash) => {
+            verifications.set(tokenHash, String(userId));
+        },
+        consumeVerificationToken: (tokenHash) => {
+            const user = verifications.get(tokenHash);
+            verifications.delete(tokenHash);
+            return (user ? { user } : null) as never;
+        },
+        markEmailVerified: (id) => {
+            const user = users.get(String(id));
+            if (user) user.emailVerifiedAt = new Date();
+            return (user ?? null) as never;
         },
         getUsers: () => Array.from(users.values()) as never,
         findUserByEmailWithPassword: (email) =>
@@ -210,5 +228,37 @@ describe("AuthService", () => {
 
         await service.logout();
         assert.deepEqual(repo.deletedTokenIds, ["token_1"]);
+    });
+
+    it("blocks login until the email is verified, and uses the link once", async () => {
+        const repo = makeFakeAuthRepo();
+        const service = new AuthService(repo);
+        const credentials = { email: "test2@example.com", password: "Password123!@" };
+
+        await service.register({ name: "test_2", ...credentials, confirmPassword: credentials.password });
+        // Lets the background email send finish
+        await new Promise((resolve) => setImmediate(resolve));
+
+        await assert.rejects(
+            () => service.login(credentials),
+            (error: unknown) => error instanceof AuthError && error.status === 403,
+        );
+
+        const token = repo.emails[0]?.match(/#token=([a-f0-9]+)/)?.[1];
+        assert.ok(token, "Expected a verification token in the email");
+
+        await service.verifyEmail(token);
+        await assert.doesNotReject(() => service.login(credentials));
+        await assert.rejects(() => service.verifyEmail(token), AuthError);
+    });
+
+    it("does not resend verification to unknown or verified emails", async () => {
+        const repo = makeFakeAuthRepo();
+        const service = new AuthService(repo);
+
+        await service.resendVerification("missing@example.com");
+        await service.resendVerification("test1@example.com");
+
+        assert.equal(repo.emails.length, 0);
     });
 });

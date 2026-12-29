@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { registerSchema } from "../schema/register.schema.js";
+import { EmailVerification } from "../models/EmailVerification.model.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -37,6 +38,14 @@ export const defaultAuthRepo = {
     userExists: (email: string) => User.exists({ email }),
     createUser: (data: { name: string; email: string; password: string }) => User.create(data),
     getUsers: () => User.find(),
+    findUserByEmail: (email: string) => User.findOne({ email }),
+    saveVerificationToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
+        await EmailVerification.updateOne({ user: userId }, { tokenHash, expiresAt }, { upsert: true });
+    },
+    consumeVerificationToken: (tokenHash: string) =>
+        EmailVerification.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
+    markEmailVerified: (id: mongoose.Types.ObjectId) =>
+        User.findByIdAndUpdate(id, { $set: { emailVerifiedAt: new Date() } }),
     findUserByEmailWithPassword: (email: string) => User.findOne({ email }).select("+password"),
     findUserById: (id: string) => User.findById(id),
     createToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
@@ -138,6 +147,28 @@ export class AuthService {
         }
     }
 
+    // Sends verification email
+    private async sendVerification(userId: mongoose.Types.ObjectId, email: string) {
+        const token = randomBytes(32).toString("hex");
+        await this.repo.saveVerificationToken(userId, sha256(token), new Date(Date.now() + 24 * 60 * 60 * 1000));
+        await this.repo.sendMail(email, "Verify your email",
+            `Verify your email:\n${process.env.APP_URL}/verify-email#token=${token}\n\nThis link expires in 24 hours.`);
+    }
+
+    // Verifies the email
+    async verifyEmail(token: string) {
+        const record = await this.repo.consumeVerificationToken(sha256(token));
+        if (!record) throw fieldError("form", "This link is invalid or expired");
+        await this.repo.markEmailVerified(record.user);
+    }
+
+    // Runs verification
+    async resendVerification(email: string) {
+        const user = await this.repo.findUserByEmail(email.trim().toLowerCase());
+        if (!user || user.emailVerifiedAt) return;
+        await this.sendVerification(user._id, user.email);
+    }
+
     // Method to register the user
     async register(input: { name: string; email: string; password: string; confirmPassword: string }) {
         // Checks if the user exists
@@ -169,11 +200,11 @@ export class AuthService {
                 password: await bcrypt.hash(password, 12),
             });
 
-            // Creates the token for the user
-            const token = await createToken(user._id, this.repo);
+            // Sends an email for verification
+            void this.sendVerification(user._id, user.email).catch(console.error);
 
             // Returns the user and the token
-            return { user: publicUser(user), token };
+            return { user: publicUser(user) };
         } catch (error) {
             // Handles the errors
             if (error instanceof mongoose.Error && error.name === "ValidationError") {
@@ -246,6 +277,10 @@ export class AuthService {
         const user = await this.repo.findUserByEmailWithPassword(input.email);
         if (!user || !(await bcrypt.compare(input.password, user.password))) {
             throw fieldError("email", "These credentials do not match our records.");
+        }
+
+        if (!user.emailVerifiedAt) {
+            throw new AuthError(403, { message: "Verify your email before logging in" });
         }
 
         // Creates their token and sets their user to public
