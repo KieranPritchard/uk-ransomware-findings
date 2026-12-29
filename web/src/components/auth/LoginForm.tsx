@@ -54,7 +54,9 @@ export default function LoginForm({
         try {
             await onLogin(result.data);
         } catch (reason) {
-            ≈
+            if (mountedRef.current) {
+                setSubmitError(getErrorMessage(reason));
+            }
         } finally {
             if (mountedRef.current) {
                 setSubmitting(false);
