@@ -10,6 +10,7 @@ import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { registerSchema } from "../schema/register.schema.js";
 import { EmailVerification } from "../models/EmailVerification.model.js";
+import { frontendUrl } from "../lib/config.js";
 
 // Stores the token lifetime
 const tokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -36,7 +37,7 @@ const fieldError = (field: string, message: string) =>
 // Default repository wiring the service to Mongoose models
 export const defaultAuthRepo = {
     userExists: (email: string) => User.exists({ email }),
-    createUser: (data: { name: string; email: string; password: string }) => User.create(data),
+    createUser: (data: { name: string; email: string; password: string }) => User.create({ ...data, unverifiedExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) }),
     getUsers: () => User.find(),
     findUserByEmail: (email: string) => User.findOne({ email }),
     saveVerificationToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
@@ -45,7 +46,10 @@ export const defaultAuthRepo = {
     consumeVerificationToken: (tokenHash: string) =>
         EmailVerification.findOneAndDelete({ tokenHash, expiresAt: { $gt: new Date() } }),
     markEmailVerified: (id: mongoose.Types.ObjectId) =>
-        User.findByIdAndUpdate(id, { $set: { emailVerifiedAt: new Date() } }),
+        User.findByIdAndUpdate(id, {
+            $set: { emailVerifiedAt: new Date() },
+            $unset: { unverifiedExpiresAt: 1 },
+        }),
     findUserByEmailWithPassword: (email: string) => User.findOne({ email }).select("+password"),
     findUserById: (id: string) => User.findById(id),
     createToken: async (userId: mongoose.Types.ObjectId, tokenHash: string, expiresAt: Date) => {
@@ -69,7 +73,11 @@ export const defaultAuthRepo = {
             { session },
         ),
     updatePasswordById: (id: mongoose.Types.ObjectId, password: string, session?: mongoose.ClientSession) =>
-        User.findByIdAndUpdate(id, { $set: { password } }, { session }),
+    User.findByIdAndUpdate(
+        id,
+        { $set: { password, emailVerifiedAt: new Date() }, $unset: { unverifiedExpiresAt: 1 } },
+        { session },
+    ),
     deleteUserTokens: async (userId: mongoose.Types.ObjectId, session?: mongoose.ClientSession) => {
         await AuthToken.deleteMany({ user: userId }, { session });
     },
@@ -152,7 +160,7 @@ export class AuthService {
         const token = randomBytes(32).toString("hex");
         await this.repo.saveVerificationToken(userId, sha256(token), new Date(Date.now() + 24 * 60 * 60 * 1000));
         await this.repo.sendMail(email, "Verify your email",
-            `Verify your email:\n${process.env.APP_URL}/verify-email#token=${token}\n\nThis link expires in 24 hours.`);
+            `Verify your email:\n${frontendUrl()}/verify-email#token=${token}\n\nThis link expires in 24 hours.`);
     }
 
     // Verifies the email
@@ -231,7 +239,7 @@ export class AuthService {
 
         // Emails the reset link
         await this.repo.sendMail(address, "Reset your password",
-            `Reset your password:\n${process.env.APP_URL}/reset-password#token=${token}\n\n` +
+            `Reset your password:\n${frontendUrl()}/reset-password#token=${token}\n\n` +
             "This link expires in 30 minutes. If you didn't ask for it, ignore this email.");
     }
 

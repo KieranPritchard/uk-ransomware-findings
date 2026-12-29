@@ -1,0 +1,1 @@
+export const frontendUrl = () => (process.env.FRONTEND_URL || process.env.CORS_ORIGIN || "http://localhost:3000").replace(/\/+$/, "");
